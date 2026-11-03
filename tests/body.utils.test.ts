@@ -1,9 +1,26 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect } from 'vitest';
 import { extractRequestBody, formatRequestBody } from '../lib/utils/body.utils';
+import { isEmpty } from '../lib/utils/helpers';
 import { DEFAULT_OPTIONS } from '../lib/constants/default-options';
 
 describe('body.utils unit tests', () => {
+  describe('isEmpty helper', () => {
+    it('should return true for undefined, null, and empty string', () => {
+      expect(isEmpty(undefined)).toBe(true);
+      expect(isEmpty(null)).toBe(true);
+      expect(isEmpty('')).toBe(true);
+    });
+
+    it('should return false for non-empty values', () => {
+      expect(isEmpty('hello')).toBe(false);
+      expect(isEmpty(0)).toBe(false);
+      expect(isEmpty(false)).toBe(false);
+      expect(isEmpty({})).toBe(false);
+      expect(isEmpty([])).toBe(false);
+    });
+  });
+
   describe('extractRequestBody', () => {
     it('should return rawStreamBody if present and non-empty', () => {
       const req = { body: { title: 'ignore' } } as any;
@@ -51,6 +68,32 @@ describe('body.utils unit tests', () => {
       expect(formatted).toContain('"token": "[REDACTED]"');
       expect(formatted).not.toContain('my-secret-password');
       expect(formatted).not.toContain('auth-123');
+    });
+
+    it('should support custom redactValue replacement string', () => {
+      const input = { password: 'secret-password', user: 'eyal' };
+      const formatted = formatRequestBody(input, {
+        ...DEFAULT_OPTIONS,
+        redactKeys: ['password'],
+        redactValue: '***',
+      });
+
+      expect(formatted).toContain('"password": "***"');
+      expect(formatted).not.toContain('[REDACTED]');
+      expect(formatted).not.toContain('secret-password');
+    });
+
+    it('should completely hide sensitive keys when redactValue is false or hidden', () => {
+      const input = { password: 'secret-password', user: 'eyal' };
+      const formatted = formatRequestBody(input, {
+        ...DEFAULT_OPTIONS,
+        redactKeys: ['password'],
+        redactValue: false,
+      });
+
+      expect(formatted).not.toContain('password');
+      expect(formatted).not.toContain('secret-password');
+      expect(formatted).toContain('"user": "eyal"');
     });
 
     it('should format and redact JSON strings', () => {

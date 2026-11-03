@@ -2,7 +2,7 @@
  * Constants and default settings for `@vprl/client`.
  */
 
-export { CircuitBreakerState } from './types';
+export { CIRCUIT_BREAKER_STATE, CircuitBreakerState } from './types';
 
 /**
  * Default HTML input `type` attributes whose values are always redacted
@@ -24,10 +24,7 @@ export const DEFAULT_SENSITIVE_INPUT_TYPES: readonly string[] = [
 /**
  * Default CSS selectors masked automatically by the client.
  */
-export const DEFAULT_MASK_SELECTORS: readonly string[] = [
-  '.sensitive',
-  '[data-vprl-mask]',
-];
+export const DEFAULT_MASK_SELECTORS: readonly string[] = ['.sensitive', '[data-vprl-mask]'];
 
 /**
  * Default timing and queue thresholds.

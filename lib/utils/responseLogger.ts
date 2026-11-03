@@ -20,6 +20,26 @@ export interface InterceptResponseOptions {
 }
 
 /**
+ * Creates an error logging callback for `safeExec` that honors the `silentOnError` option.
+ *
+ * @param {ReturnLogger} logger - The logger instance.
+ * @param {boolean | undefined} silentOnError - Whether to suppress error logging.
+ * @param {string} contextMessage - Descriptive prefix for the error log.
+ * @returns {(err: unknown) => void} Safe error handler function.
+ */
+function createErrorHandler(
+  logger: ReturnLogger,
+  silentOnError: boolean | undefined,
+  contextMessage: string,
+): (err: unknown) => void {
+  return (error: unknown) => {
+    if (!silentOnError) {
+      logger.error(`[vite-plugin-request-logger] ${contextMessage}`, error);
+    }
+  };
+}
+
+/**
  * Monkey-patches `res.end` to capture response status, calculate duration,
  * assemble formatted log message (with headers and body), and dispatch to logger/transports.
  */
@@ -36,74 +56,62 @@ export function interceptResponseEnd({
   const originalEnd = res.end;
 
   res.end = function interceptedEnd(...args: unknown[]) {
+    const logTask = () => {
+      const duration = (performance.now() - startTime).toFixed(2);
+      const status = res.statusCode;
+
+      let logMessage = formatMessage({
+        format: options.format,
+        method,
+        url,
+        status,
+        responseTimeMs: duration,
+        colors: options.colors,
+        timezone: options.timezone,
+      });
+
+      // Append custom message suffix if customMsg callback is provided
+      if (options.customMsg) {
+        safeExec(
+          () => {
+            const custom = options.customMsg?.(req, res, parseFloat(duration));
+            if (custom && typeof custom === 'string' && custom.trim()) {
+              logMessage += ` ${custom.trim()}`;
+            }
+          },
+          undefined,
+          createErrorHandler(logger, options.silentOnError, 'customMsg callback threw an error:'),
+        );
+      }
+
+      // Append redacted headers if enabled
+      if (options.logHeaders) {
+        const headers = redact(req.headers, options.redactKeys, options.redactValue);
+        logMessage += `\n  Headers: ${safeJsonStringify(headers, '{}')}`;
+      }
+
+      // Append redacted and formatted body if enabled
+      if (options.logBody) {
+        const candidate = extractRequestBody(req as RequestWithBody, getRawBody());
+        const formattedBody = formatRequestBody(candidate, options);
+        if (formattedBody) {
+          logMessage += `\n  Body: ${formattedBody}`;
+        }
+      }
+
+      // Print the final log message using resolved logger
+      logger.info(logMessage);
+
+      // Optionally persist to a log file (async, non-blocking)
+      if (options.logToFile) {
+        void writeLogToFile(options.logToFile, logMessage, logger.error);
+      }
+    };
+
     safeExec(
-      () => {
-        const duration = (performance.now() - startTime).toFixed(2);
-        const status = res.statusCode;
-
-        let logMessage = formatMessage({
-          format: options.format,
-          method,
-          url,
-          status,
-          responseTimeMs: duration,
-          colors: options.colors,
-          timezone: options.timezone,
-        });
-
-        // Append custom message suffix if customMsg callback is provided
-        if (options.customMsg) {
-          safeExec(
-            () => {
-              const custom = options.customMsg?.(req, res, parseFloat(duration));
-              if (custom && typeof custom === 'string' && custom.trim()) {
-                logMessage += ` ${custom.trim()}`;
-              }
-            },
-            undefined,
-            (customMsgErr: unknown) => {
-              if (!options.silentOnError) {
-                logger.error(
-                  '[vite-plugin-request-logger] customMsg callback threw an error:',
-                  customMsgErr,
-                );
-              }
-            },
-          );
-        }
-
-        // Append redacted headers if enabled
-        if (options.logHeaders) {
-          let headers = req.headers;
-          if (options.redactKeys && options.redactKeys.length > 0) {
-            headers = redact(headers, options.redactKeys);
-          }
-          logMessage += `\n  Headers: ${safeJsonStringify(headers, '{}')}`;
-        }
-
-        // Append redacted and formatted body if enabled
-        if (options.logBody) {
-          const candidate = extractRequestBody(req as RequestWithBody, getRawBody());
-          const formattedBody = formatRequestBody(candidate, options);
-          if (formattedBody) {
-            logMessage += `\n  Body: ${formattedBody}`;
-          }
-        }
-
-        // Print the final log message using resolved logger
-        logger.info(logMessage);
-
-        // Optionally persist to a log file (async, non-blocking)
-        if (options.logToFile) {
-          void writeLogToFile(options.logToFile, logMessage, logger.error);
-        }
-      },
+      logTask,
       undefined,
-      (loggingErr: unknown) => {
-        if (!options.silentOnError) {
-          logger.error('[vite-plugin-request-logger] Logging failed:', loggingErr);
-        }
-      },
+      createErrorHandler(logger, options.silentOnError, 'Logging failed:'),
     );
 
     // Invoke the original res.end to complete the HTTP response

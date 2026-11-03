@@ -32,6 +32,31 @@ export interface CustomLogger {
 export type LoggerOption = CustomLogger | 'console' | 'silent';
 
 /**
+ * Vite command scope or predicate function for plugin execution.
+ *
+ * - `'serve'`  — Active during development and preview server (`vite`, `vite preview`).
+ * - `'build'`  — Active during production build (`vite build`).
+ * - function   — Custom predicate receiving Vite config & env returning boolean.
+ *
+ * @default 'serve'
+ */
+export type PluginApply = 'serve' | 'build' | ((config: unknown, env: unknown) => boolean);
+
+/**
+ * Custom redaction option or replacement strategy.
+ *
+ * - `string`: custom replacement text (e.g. `'***'`).
+ * - `boolean`: `false` completely removes the key; `true` uses default placeholder.
+ * - `{ value?: string; hidden?: never }`: explicit mask replacement value.
+ * - `{ hidden?: boolean; value?: never }`: when `hidden: true`, completely omits the key.
+ */
+export type RedactOption =
+  | string
+  | boolean
+  | { value?: string; hidden?: never }
+  | { hidden?: boolean; value?: never };
+
+/**
  * Configuration options for `vite-plugin-request-logger`.
  *
  * All fields are optional — the plugin works out of the box with zero config.
@@ -39,27 +64,54 @@ export type LoggerOption = CustomLogger | 'console' | 'silent';
  * @example
  * ```ts
  * viteRequestLogger({
+ *   enabled: process.env.NODE_ENV !== 'production',
  *   prefix: '/api',
  *   format: 'dev',
  *   logBody: true,
  *   redactKeys: ['password', 'token', 'authorization'],
+ *   redactValue: '***',
  *   logToFile: 'logs/requests.log',
  * })
  * ```
  */
 export interface LoggerOptions {
   /**
-   * URL prefix filter — **only requests whose URL starts with this string will be logged.**
+   * Whether the request logger plugin is enabled.
+   * When `false`, the plugin is completely inactive (zero hooks, zero middleware, zero HTML injection).
    *
-   * This is the primary way to avoid logging Vite's internal HMR, asset, and source-file requests.
+   * @default true
+   * @example enabled: process.env.NODE_ENV !== 'production'
+   * @example enabled: process.env.ENABLE_LOGGER !== 'false'
+   */
+  enabled?: boolean;
+
+  /**
+   * Whether to disable the logger plugin entirely.
+   * Convenient inverse flag of `enabled`.
+   *
+   * @default false
+   * @example disabled: process.env.NODE_ENV === 'production'
+   */
+  disabled?: boolean;
+
+  /**
+   * Vite command scope for plugin execution.
+   *
+   * Defaults to `'serve'`, ensuring the plugin is scoped exclusively to dev and preview servers
+   * and completely excluded from production builds (`vite build`).
+   *
+   * @default 'serve'
+   */
+  apply?: PluginApply;
+
+  /**
+   * URL prefix filter — **only requests whose URL starts with this string will be logged.**
    * Set to `'/'` to log all requests.
    *
    * When `filter` is provided, `filter` takes precedence over `prefix`.
    *
    * @default '/api'
-   * @example '/api'        // logs only /api/* requests
-   * @example '/trpc'       // logs only /trpc/* requests
-   * @example '/'           // logs everything
+   * @example '/api'
    */
   prefix?: string;
 
@@ -68,19 +120,14 @@ export interface LoggerOptions {
    *
    * When provided, this option takes precedence over `prefix`.
    *
-   * @example
-   * filter: (req) => req.url?.startsWith('/api') || req.url?.startsWith('/trpc')
+   * @example filter: (req) => req.url?.startsWith('/api') || req.url?.startsWith('/trpc')
    */
   filter?: (req: IncomingMessage) => boolean;
 
   /**
    * Optional custom callback to compute a message suffix for each logged line.
    *
-   * When the function returns a non-empty string, it is appended to the end of the log line.
-   * Return `undefined` or an empty string to leave the log line unchanged.
-   *
-   * @example
-   * customMsg: (req, res, responseTimeMs) => responseTimeMs > 500 ? '⚠️ SLOW' : undefined
+   * @example customMsg: (req, res, responseTimeMs) => responseTimeMs > 500 ? '⚠️ SLOW' : undefined
    */
   customMsg?: (
     req: IncomingMessage,
@@ -89,21 +136,14 @@ export interface LoggerOptions {
   ) => string | undefined;
 
   /**
-   * Custom logger instance (e.g., Pino, Winston, custom object) or preset (`'console'` | `'silent'`).
+   * Custom logger instance or preset (`'console'` | `'silent'`).
    *
    * @default 'console'
-   * @example pinoLogger
-   * @example 'silent'
    */
   logger?: LoggerOption;
 
   /**
    * Log format preset.
-   *
-   * - `'dev'`      — Colored timestamp + method + URL + status + time. Best for development.
-   * - `'tiny'`     — Minimal: `METHOD URL STATUS - Xms`
-   * - `'short'`    — `METHOD URL STATUS Xms`
-   * - `'combined'` — Alias for `'short'`
    *
    * @default 'dev'
    */
@@ -112,16 +152,12 @@ export interface LoggerOptions {
   /**
    * Whether to log the request body for mutating requests (POST, PUT, PATCH, DELETE).
    *
-   * The body is automatically pretty-printed if it is valid JSON.
-   * Sensitive keys are redacted based on `redactKeys`.
-   *
    * @default true
    */
   logBody?: boolean;
 
   /**
    * Maximum number of characters of the request body to display before truncating.
-   * Prevents flooding the terminal with very large payloads.
    *
    * @default 1000
    */
@@ -129,50 +165,58 @@ export interface LoggerOptions {
 
   /**
    * Whether to capture and log incoming request headers.
-   * Sensitive header keys are automatically redacted based on `redactKeys`.
    *
    * @default false
    */
   logHeaders?: boolean;
 
   /**
-   * Keys whose values will be replaced with `[REDACTED]` in logged bodies and headers.
-   * Matching is **case-insensitive**.
+   * Keys whose values will be replaced in logged bodies and headers.
+   * Matching is case-insensitive.
    *
-   * @default ["token", "password", "secret","authorization", "cookie","apiKey","api_key","authorization_token"]
-   * @example ['password', 'token', 'secret', 'apiKey', 'authorization']
+   * @default ["token", "password", "secret", "authorization", "cookie", "apiKey", "api_key", "authorization_token"]
    */
   redactKeys?: readonly string[];
 
   /**
-   * Path to a log file where each request line will be appended (in addition to the terminal).
-   * The file is created automatically if it does not exist.
-   * ANSI color codes are stripped before writing so the file contains plain text.
+   * Custom replacement value or strategy for sensitive keys.
    *
-   * @default undefined  — file logging is disabled
-   * @example 'logs/requests.log'
+   * - String: custom replacement text (e.g. `'***'`).
+   * - Boolean `false`: completely omits sensitive keys from the output.
+   * - `{ value: string }`: custom replacement string.
+   * - `{ hidden: true }`: completely removes/omits the property from output.
+   *
+   * @default '[REDACTED]'
+   * @example '***'
+   * @example false
+   * @example { hidden: true }
+   * @example { value: '[HIDDEN]' }
+   */
+  redactValue?: RedactOption;
+
+  /**
+   * Path to a log file where each request line will be appended.
+   *
+   * @default undefined
    */
   logToFile?: string;
 
   /**
    * Whether to use ANSI colors in terminal output.
-   * Disable when piping output to a file or running in a CI environment.
    *
    * @default true
    */
   colors?: boolean;
 
   /**
-   * BCP 47 locale tag used to format log timestamps via `Date.toLocaleTimeString`.
+   * BCP 47 locale tag used to format log timestamps.
    *
    * @default 'he-IL'
-   * @example 'en-US' | 'de-DE' | 'ja-JP'
    */
   timezone?: Intl.LocalesArgument | ((d: Date) => string);
 
   /**
    * Paths or patterns to ignore and skip from logging.
-   * Accepts path prefix strings or regular expressions.
    *
    * @example ['/health', /^\/assets\//]
    */
@@ -186,16 +230,31 @@ export interface LoggerOptions {
   skipAssets?: boolean;
 
   /**
-   * If `true`, any internal plugin errors are silently caught and will **not** crash
-   * the Vite dev server. Set to `false` during debugging to surface errors.
+   * If `true`, internal plugin errors will not crash the server.
    *
    * @default true
    */
   silentOnError?: boolean;
 
   /**
-   * If `true`, the plugin will not inject the client-side interceptor script into the browser.
-   * This disables the network request logs that appear in the browser's DevTools console.
+   * Whether to inject the client-side fetch & XHR network interceptor script into `index.html`.
+   * Set to `false` to completely disable HTML script tag injection.
+   *
+   * @default true
+   */
+  injectClientScript?: boolean;
+
+  /**
+   * Whether to disable client-side script injection entirely.
+   * Convenient inverse flag of `injectClientScript`.
+   *
+   * @default false
+   */
+  disableClientScript?: boolean;
+
+  /**
+   * If `true`, suppresses `console.log` messages in the browser DevTools console
+   * while preserving client-to-server terminal logging telemetry.
    *
    * @default false
    */

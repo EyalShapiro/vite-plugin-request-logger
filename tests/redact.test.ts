@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import viteRequestLogger from '../lib/index';
-import { redact, redactWithRegex } from '../lib/utils/redact';
+import { redact, redactWithRegex, DEFAULT_REDACTED_VAL } from '../lib/utils/redact';
 
 describe('Redaction & Body / Header Processing', () => {
   afterEach(() => {
@@ -9,7 +9,7 @@ describe('Redaction & Body / Header Processing', () => {
   });
 
   describe('unit tests for redact function', () => {
-    it('should redact sensitive keys case-insensitively', () => {
+    it('should redact sensitive keys case-insensitively with default placeholder', () => {
       const input = {
         password: '123',
         TOKEN: 'secret-token',
@@ -22,14 +22,49 @@ describe('Redaction & Body / Header Processing', () => {
 
       const result = redact(input, ['password', 'token', 'secret']);
       expect(result).toEqual({
-        password: '[REDACTED]',
-        TOKEN: '[REDACTED]',
+        password: DEFAULT_REDACTED_VAL,
+        TOKEN: DEFAULT_REDACTED_VAL,
         nested: {
-          Secret: '[REDACTED]',
+          Secret: DEFAULT_REDACTED_VAL,
           safeField: 'hello',
         },
-        arr: [{ token: '[REDACTED]' }, { safe: 'world' }],
+        arr: [{ token: DEFAULT_REDACTED_VAL }, { safe: 'world' }],
       });
+    });
+
+    it('should allow custom replacement string', () => {
+      const input = { password: 'secret', safe: 'ok' };
+      const result = redact(input, ['password'], '***');
+      expect(result).toEqual({
+        password: '***',
+        safe: 'ok',
+      });
+    });
+
+    it('should allow custom replacement object with value', () => {
+      const input = { token: 'xyz', safe: 'ok' };
+      const result = redact(input, ['token'], { value: '[MASKED]' });
+      expect(result).toEqual({
+        token: '[MASKED]',
+        safe: 'ok',
+      });
+    });
+
+    it('should omit sensitive keys completely when option is false or hidden', () => {
+      const input = { password: '123', token: '456', user: 'eyal' };
+      const resultHiddenBool = redact(input, ['password'], false);
+      expect(resultHiddenBool).toEqual({
+        token: '456',
+        user: 'eyal',
+      });
+      expect(resultHiddenBool).not.toHaveProperty('password');
+
+      const resultHiddenObj = redact(input, ['token'], { hidden: true });
+      expect(resultHiddenObj).toEqual({
+        password: '123',
+        user: 'eyal',
+      });
+      expect(resultHiddenObj).not.toHaveProperty('token');
     });
 
     it('should safely return primitive and null inputs', () => {
@@ -45,6 +80,16 @@ describe('Redaction & Body / Header Processing', () => {
       expect(result).toContain('"token":"[REDACTED]"');
       expect(result).not.toContain('my-secret-key');
       expect(result).not.toContain('abc');
+    });
+
+    it('should support custom string and hidden in redactWithRegex', () => {
+      const rawText = '{"secret": "my-secret-key", "visible": "yes"}';
+      const resultCustom = redactWithRegex(rawText, ['secret'], '***');
+      expect(resultCustom).toContain('"secret": "***"');
+
+      const resultHidden = redactWithRegex(rawText, ['secret'], false);
+      expect(resultHidden).not.toContain('secret');
+      expect(resultHidden).toContain('"visible": "yes"');
     });
   });
 
@@ -92,6 +137,92 @@ describe('Redaction & Body / Header Processing', () => {
       expect(logOutput).toContain('hello');
       expect(logOutput).not.toContain('123');
       expect(logOutput).not.toContain('xyz');
+    });
+
+    it('should respect custom redactValue in request logger integration', () => {
+      const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+      const plugin = viteRequestLogger({
+        prefix: '/api',
+        logBody: true,
+        redactKeys: ['password'],
+        redactValue: '***CUSTOM***',
+        colors: false,
+      });
+      let middleware: any;
+      const mockServer = {
+        middlewares: {
+          use: (fn: any) => {
+            middleware = fn;
+          },
+        },
+      } as any;
+
+      (plugin.configureServer as (server: any) => void)(mockServer);
+
+      const bodyData = JSON.stringify({ password: 'my-password', username: 'eyal' });
+      const req = {
+        url: '/api/login',
+        method: 'POST',
+        on: (event: string, callback: (chunk: Buffer) => void) => {
+          if (event === 'data') {
+            callback(Buffer.from(bodyData));
+          }
+        },
+      } as any;
+      const res = { statusCode: 200, end: vi.fn() } as any;
+
+      middleware(req, res, vi.fn());
+      res.end();
+
+      expect(infoSpy).toHaveBeenCalled();
+      const logOutput = infoSpy.mock.calls[0][0] as string;
+      expect(logOutput).toContain('***CUSTOM***');
+      expect(logOutput).not.toContain('[REDACTED]');
+      expect(logOutput).not.toContain('my-password');
+    });
+
+    it('should omit sensitive keys when redactValue is false', () => {
+      const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+      const plugin = viteRequestLogger({
+        prefix: '/api',
+        logBody: true,
+        redactKeys: ['password'],
+        redactValue: false,
+        colors: false,
+      });
+      let middleware: any;
+      const mockServer = {
+        middlewares: {
+          use: (fn: any) => {
+            middleware = fn;
+          },
+        },
+      } as any;
+
+      (plugin.configureServer as (server: any) => void)(mockServer);
+
+      const bodyData = JSON.stringify({ password: 'my-password', username: 'eyal' });
+      const req = {
+        url: '/api/login',
+        method: 'POST',
+        on: (event: string, callback: (chunk: Buffer) => void) => {
+          if (event === 'data') {
+            callback(Buffer.from(bodyData));
+          }
+        },
+      } as any;
+      const res = { statusCode: 200, end: vi.fn() } as any;
+
+      middleware(req, res, vi.fn());
+      res.end();
+
+      expect(infoSpy).toHaveBeenCalled();
+      const logOutput = infoSpy.mock.calls[0][0] as string;
+      expect(logOutput).toContain('username');
+      expect(logOutput).not.toContain('password');
+      expect(logOutput).not.toContain('my-password');
     });
 
     it('should redact sensitive keys even in malformed JSON or fallback format', () => {
@@ -204,7 +335,6 @@ describe('Redaction & Body / Header Processing', () => {
         method: 'POST',
       } as any;
       const next = vi.fn(() => {
-        // Downstream body-parser runs and attaches parsed body to req.body
         req.body = {
           title: 'Learn Vite Request Logger',
           secretToken: 'super-secret-123',

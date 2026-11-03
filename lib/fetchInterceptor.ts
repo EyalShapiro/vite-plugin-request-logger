@@ -1,6 +1,41 @@
 import type { VPRLClient } from './client';
 
 /**
+ * Executes the underlying `fetch` call and records network-level failures (e.g. offline, CORS, DNS)
+ * into the VPRL telemetry client pipeline.
+ *
+ * @param originalFetch - The bound original `window.fetch` implementation.
+ * @param resource - Target URL string, URL object, or Request object.
+ * @param updatedConfig - Resolved RequestInit options containing correlation headers.
+ * @param client - Active {@link VPRLClient} instance.
+ * @returns Resolves to the HTTP `Response`.
+ * @throws Re-throws any network level error after recording telemetry.
+ */
+async function executeFetchWithNetworkTracking(
+  originalFetch: typeof window.fetch,
+  resource: string | URL | Request,
+  updatedConfig: RequestInit,
+  client: VPRLClient,
+): Promise<Response> {
+  try {
+    return await originalFetch(resource, updatedConfig);
+  } catch (error) {
+    // Track network-level failures (offline, DNS, CORS, etc.)
+    client.trackEvent({
+      id: crypto.randomUUID(),
+      timestamp: Date.now(),
+      type: 'error',
+      payload: {
+        url: typeof resource === 'string' ? resource : (resource as Request).url,
+        error: error instanceof Error ? error.message : String(error),
+        context: 'fetch-network-error',
+      },
+    });
+    throw error;
+  }
+}
+
+/**
  * Wraps `window.fetch` to automatically:
  *
  * 1. **Inject** the current `X-VPRL-Interaction-ID` header into every
@@ -67,23 +102,12 @@ export function setupFetchInterceptor(client: VPRLClient): () => void {
 
     const updatedConfig: RequestInit = { ...config, headers };
 
-    let response: Response;
-    try {
-      response = await originalFetch(resource, updatedConfig);
-    } catch (error) {
-      // Track network-level failures (offline, DNS, CORS, etc.)
-      client.trackEvent({
-        id: crypto.randomUUID(),
-        timestamp: Date.now(),
-        type: 'error',
-        payload: {
-          url: typeof resource === 'string' ? resource : (resource as Request).url,
-          error: error instanceof Error ? error.message : String(error),
-          context: 'fetch-network-error',
-        },
-      });
-      throw error;
-    }
+    const response = await executeFetchWithNetworkTracking(
+      originalFetch,
+      resource,
+      updatedConfig,
+      client,
+    );
 
     // Extract the trace ID returned by Nginx / backend
     const traceId =

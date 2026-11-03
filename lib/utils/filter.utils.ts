@@ -4,7 +4,8 @@ import type { ReturnLogger } from './resolveLogger';
 import { safeExec } from './safe-exec';
 
 /** Regular expression to detect common static asset extensions. */
-export const ASSET_REGEX = /\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eot|webp|avif|mp4|webm)$/i;
+export const ASSET_REGEX =
+  /\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eot|webp|avif|mp4|webm)$/i;
 
 /**
  * Checks whether an incoming request URL should be skipped from logging
@@ -20,20 +21,16 @@ export const ASSET_REGEX = /\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eo
  * shouldSkip('/api/users', { skipAssets: true }); // false
  * ```
  */
-export function shouldSkip(url: string | undefined, options: LoggerOptions): boolean {
+export function shouldSkip(url: string | null | undefined, options: LoggerOptions): boolean {
   if (!url) return false;
 
   if (options.skipAssets && ASSET_REGEX.test(url)) return true;
+  const ig = options?.ignorePaths;
 
-  if (options.ignorePaths && options.ignorePaths.length > 0) {
-    return options.ignorePaths.some((path) => {
-      return typeof path === 'string' ? url.startsWith(path) : path.test(url);
-    });
-  }
+  if (!ig?.length) return false;
 
-  return false;
+  return ig.some((path) => (typeof path === 'string' ? url.startsWith(path) : path?.test(url)));
 }
-
 /**
  * Determines whether the current incoming request should be logged
  * based on custom `filter` function, `prefix` matching, and skip rules.
@@ -52,20 +49,19 @@ export function getShouldLog(
   normalizedPrefix: string,
   logger: CustomLogger | ReturnLogger,
 ): boolean {
-  return safeExec(
-    () => {
-      if (shouldSkip(url, options)) return false;
-      if (options.filter) return Boolean(options.filter(req));
-      return url.startsWith(normalizedPrefix);
-    },
-    false,
-    (filterErr: unknown) => {
-      if (!options.silentOnError) {
-        logger.error?.(
-          '[vite-plugin-request-logger] Custom filter function threw an error:',
-          filterErr,
-        );
-      }
-    },
-  );
+  const newLocal = () => {
+    if (shouldSkip(url, options)) return false;
+    if (options.filter) {
+      return Boolean(options.filter(req));
+    }
+    return url.startsWith(normalizedPrefix);
+  };
+  return safeExec(newLocal, false, (filterErr: unknown) => {
+    if (!options.silentOnError) {
+      logger.error?.(
+        '[vite-plugin-request-logger] Custom filter function threw an error:',
+        filterErr,
+      );
+    }
+  });
 }

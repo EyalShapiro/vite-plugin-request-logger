@@ -15,9 +15,7 @@ async function main() {
     const server = await createServer({
       configFile: false,
       plugins: [viteRequestLogger(options)],
-      server: {
-        port: 5173,
-      },
+      server: { port: 5173 },
     });
     await server.listen();
     server.printUrls();
@@ -34,7 +32,7 @@ async function main() {
       },
     });
     previewServer.printUrls();
-    console.log(
+    console.info(
       '\x1b[32m%s\x1b[0m',
       '✅ Request Logger CLI: Preview server running with request logger enabled.',
     );
@@ -43,9 +41,9 @@ async function main() {
       configFile: false,
       plugins: [viteRequestLogger(options)],
     });
-    console.log('\x1b[32m%s\x1b[0m', '✅ Request Logger CLI: Build completed.');
+    console.info('\x1b[32m%s\x1b[0m', '✅ Request Logger CLI: Build completed.');
   } else {
-    console.log(`
+    console.info(`
 Usage: vite-plugin-request-logger [dev|preview|build]
 
 Commands:

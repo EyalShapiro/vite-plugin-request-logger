@@ -1,5 +1,8 @@
 import type { Transport, LogEntry } from './types';
 import { safeJsonStringify } from '../utils/json.utils';
+import { getTime } from '../utils/time.utils';
+
+const NODE_ENV = process.env.NODE_ENV || 'development';
 
 /**
  * Configuration options for the Grafana Loki push transport.
@@ -29,12 +32,16 @@ export interface LokiPresetOptions {
 }
 
 /**
- * Creates a Grafana Loki HTTP push transport with batching and auto-flush.
+ * Creates a Grafana Loki push transport that batches and streams structured logs
+ * using Loki's HTTP `/loki/api/v1/push` API.
+ *
+ * @param {LokiPresetOptions} options - Transport options.
+ * @returns {Transport} A Transport object ready for use in `transports: []`.
  */
 export function createLokiTransport(options: LokiPresetOptions): Transport {
   const {
     host,
-    labels = { app: 'vprl-server', env: process.env.NODE_ENV || 'development' },
+    labels = { app: 'vprl-server', env: NODE_ENV },
     batchSize = 20,
     flushInterval = 3000,
   } = options;
@@ -47,7 +54,8 @@ export function createLokiTransport(options: LokiPresetOptions): Transport {
     const batch = buffer.splice(0, buffer.length);
 
     const values: [string, string][] = batch.map((entry) => {
-      const nanoTimestamp = String(new Date(entry.timestamp).getTime() * 1_000_000);
+      const timestampMs = getTime(entry.timestamp);
+      const nanoTimestamp = String(timestampMs * 1_000_000);
       const line =
         safeJsonStringify(
           {
@@ -76,20 +84,19 @@ export function createLokiTransport(options: LokiPresetOptions): Transport {
       });
 
       if (!res.ok) {
-        console.error(`[vprl:loki] Push failed with HTTP ${res.status}`);
+        console.warn(`[vprl:loki] Push failed with status ${res.status}`);
       }
     } catch (err) {
-      console.error('[vprl:loki] Push error:', err);
+      console.warn('[vprl:loki] Network error pushing logs:', err);
     }
   }
 
   function startTimer(): void {
-    if (timer) return;
-    timer = setInterval(() => {
-      void flush();
-    }, flushInterval);
-    if (typeof timer.unref === 'function') {
-      timer.unref();
+    if (!timer) {
+      timer = setInterval(() => {
+        void flush();
+      }, flushInterval);
+      if (typeof timer.unref === 'function') timer.unref();
     }
   }
 

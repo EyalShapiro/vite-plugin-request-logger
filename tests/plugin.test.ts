@@ -7,10 +7,17 @@ describe('Vite Plugin Lifecycle & Setup', () => {
     vi.restoreAllMocks();
   });
 
-  it('should create plugin with correct name and pre enforcement', () => {
+  it('should create plugin with correct name, pre enforcement, and default serve apply', () => {
     const plugin = viteRequestLogger();
     expect(plugin.name).toBe(PLUGIN_NAME);
     expect(plugin.enforce).toBe('pre');
+    expect(plugin.apply).toBe('serve');
+  });
+
+  it('should respect custom apply option', () => {
+    const customApply = vi.fn().mockReturnValue(true);
+    const plugin = viteRequestLogger({ apply: customApply });
+    expect(plugin.apply).toBe(customApply);
   });
 
   it('should attach middleware in configureServer', () => {
@@ -64,5 +71,62 @@ describe('Vite Plugin Lifecycle & Setup', () => {
     expect(result.tags.length).toBe(1);
     expect(result.tags[0].children).toContain('var disableConsole = true');
     expect(result.tags[0].children).toContain('sendServerLog');
+  });
+
+  it('should completely deactivate plugin when enabled is false', () => {
+    const plugin = viteRequestLogger({ enabled: false });
+    expect(typeof plugin.apply).toBe('function');
+    expect((plugin.apply as any)({}, {})).toBe(false);
+
+    const mockUse = vi.fn();
+    const mockServer = { middlewares: { use: mockUse } } as any;
+    plugin.configureServer?.(mockServer);
+    plugin.configurePreviewServer?.(mockServer);
+    expect(mockUse).not.toHaveBeenCalled();
+
+    const transformHtml = plugin.transformIndexHtml as (html: string) => any;
+    const result = transformHtml('<html><head></head></html>');
+    expect(result.tags).toEqual([]);
+  });
+
+  it('should completely deactivate plugin when disabled is true', () => {
+    const plugin = viteRequestLogger({ disabled: true });
+    expect(typeof plugin.apply).toBe('function');
+    expect((plugin.apply as any)({}, {})).toBe(false);
+
+    const mockUse = vi.fn();
+    const mockServer = { middlewares: { use: mockUse } } as any;
+    plugin.configureServer?.(mockServer);
+    plugin.configurePreviewServer?.(mockServer);
+    expect(mockUse).not.toHaveBeenCalled();
+
+    const transformHtml = plugin.transformIndexHtml as (html: string) => any;
+    const result = transformHtml('<html><head></head></html>');
+    expect(result.tags).toEqual([]);
+  });
+
+  it('should not inject client script when injectClientScript is false', () => {
+    const plugin = viteRequestLogger({ injectClientScript: false });
+    const transformHtml = plugin.transformIndexHtml as (html: string) => any;
+    const result = transformHtml('<html><head></head></html>');
+    expect(result.tags).toEqual([]);
+  });
+
+  it('should not inject client script when disableClientScript is true', () => {
+    const plugin = viteRequestLogger({ disableClientScript: true });
+    const transformHtml = plugin.transformIndexHtml as (html: string) => any;
+    const result = transformHtml('<html><head></head></html>');
+    expect(result.tags).toEqual([]);
+  });
+
+  it('should not inject script in transformIndexHtml when in build mode context', () => {
+    const plugin = viteRequestLogger();
+    const transformHtml = plugin.transformIndexHtml as (html: string, ctx?: any) => any;
+    // Simulate Vite build context: bundle is defined, server is undefined
+    const result = transformHtml('<html><head></head></html>', {
+      bundle: {},
+      server: undefined,
+    });
+    expect(result.tags).toEqual([]);
   });
 });

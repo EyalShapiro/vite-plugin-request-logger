@@ -3,7 +3,7 @@ import type { LoggerOptions } from '../types';
 import { DEFAULT_OPTIONS } from '../constants/default-options';
 import { safeJsonParse, safeJsonStringify } from './json.utils';
 import { redact, redactWithRegex } from './redact';
-import { truncateBody } from './helpers';
+import { truncateBody, isEmpty } from './helpers';
 
 /**
  * Safely parses a stream chunk into a UTF-8 string.
@@ -45,9 +45,8 @@ export interface RequestWithBody extends IncomingMessage {
  * ```
  */
 export function extractRequestBody(req: RequestWithBody, rawStreamBody: string): unknown {
-  if (rawStreamBody && rawStreamBody.trim()) {
-    return rawStreamBody;
-  }
+  const trimmed = rawStreamBody?.trim();
+  if (!isEmpty(trimmed)) return trimmed;
 
   return req.body ?? req._body ?? req.rawBody ?? req.payload;
 }
@@ -72,39 +71,39 @@ export function extractRequestBody(req: RequestWithBody, rawStreamBody: string):
  * ```
  */
 export function formatRequestBody(candidateBody: unknown, options: LoggerOptions): string {
-  if (candidateBody === undefined || candidateBody === null || candidateBody === '') {
+  if (isEmpty(candidateBody)) {
     return '';
   }
 
-  let formatted = '';
+  const formatted = processBody(candidateBody, options);
+  if (!formatted.trim()) return '';
 
-  if (typeof candidateBody === 'string') {
-    const trimmed = candidateBody.trim();
-    if (trimmed) {
-      const parsed = safeJsonParse(trimmed);
-      if (parsed !== undefined && typeof parsed === 'object' && parsed !== null) {
-        const redactedObj = redact(parsed, options.redactKeys);
-        formatted = safeJsonStringify(redactedObj, { space: 2 }) ?? trimmed;
-      } else {
-        formatted = redactWithRegex(trimmed, options.redactKeys);
-      }
-    }
-  } else if (typeof candidateBody === 'object') {
-    const redactedObj = redact(candidateBody, options.redactKeys);
-    formatted =
-      safeJsonStringify(redactedObj, { space: 2 }) ??
-      safeJsonStringify(candidateBody, { space: 2 }) ??
-      String(candidateBody);
-  } else {
-    formatted = String(candidateBody);
-  }
-
-  if (formatted && formatted.trim()) {
-    const maxLen = options.maxBodyLength ?? DEFAULT_OPTIONS.maxBodyLength;
-    if (formatted.length > maxLen) {
-      formatted = truncateBody(formatted, maxLen);
-    }
+  const maxLen = options.maxBodyLength ?? DEFAULT_OPTIONS.maxBodyLength;
+  if (formatted.length > maxLen) {
+    return truncateBody(formatted, maxLen);
   }
 
   return formatted;
+}
+
+function processBody(candidateBody: unknown, options: LoggerOptions): string {
+  if (typeof candidateBody === 'string') {
+    const trimmed = candidateBody.trim();
+    if (!trimmed) return '';
+
+    const parsed = safeJsonParse(trimmed);
+    if (parsed !== undefined && typeof parsed === 'object' && parsed !== null) {
+      const redactedObj = redact(parsed, options.redactKeys, options.redactValue);
+      return safeJsonStringify(redactedObj, { space: 2 }) ?? trimmed;
+    }
+
+    return redactWithRegex(trimmed, options.redactKeys, options.redactValue);
+  }
+
+  if (typeof candidateBody === 'object' && candidateBody !== null) {
+    const redactedObj = redact(candidateBody, options.redactKeys, options.redactValue);
+    return safeJsonStringify(redactedObj ?? candidateBody, { space: 2 }) ?? String(candidateBody);
+  }
+
+  return String(candidateBody);
 }

@@ -159,6 +159,11 @@ viteRequestLogger({
 
 | Option          | Type                                       | Default                         | Description                                                                             |
 | :-------------- | :----------------------------------------- | :------------------------------ | :-------------------------------------------------------------------------------------- |
+| `enabled`            | `boolean`                                  | `true`                          | Enable or disable plugin completely (ideal for env vars).                               |
+| `disabled`           | `boolean`                                  | `false`                         | Convenience inverse toggle for `enabled`.                                               |
+| `apply`              | `'serve' | 'build' | Function`               | `'serve'`                       | Vite command scope. Defaults to `'serve'` to prevent any production injection.         |
+| `injectClientScript` | `boolean`                                  | `true`                          | Inject browser fetch/XHR interceptor into index.html during development.               |
+| `disableClientScript`| `boolean`                                  | `false`                         | Convenience inverse toggle for `injectClientScript`.                                  |
 | `prefix`        | `string`                                   | `'/api'`                        | Only log requests whose URL starts with this prefix. Use `'/'` for all.                 |
 | `filter`        | `(req) => boolean`                         | `undefined`                     | Custom filter function (overrides `prefix` when provided).                              |
 | `customMsg`     | `(req, res, responseTimeMs) => string`     | `undefined`                     | Callback returning a custom suffix string to append to log lines.                       |
