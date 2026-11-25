@@ -276,11 +276,11 @@ describe('Middleware & Request Interception', () => {
 
       middleware(req, res, vi.fn());
 
-      const newLocal = 'https://dog.ceo/api/breed/hound/images/random';
+      const testUrl = 'https://dog.ceo/api/breed/hound/images/random';
       callbacks['data']?.(
         JSON.stringify({
           method: 'GET',
-          url: newLocal,
+          url: testUrl,
           status: 200,
           duration: '120.5',
         }),
@@ -291,7 +291,59 @@ describe('Middleware & Request Interception', () => {
       expect(res.end).toHaveBeenCalledWith('ok');
       expect(infoSpy).toHaveBeenCalledTimes(1);
       expect(infoSpy.mock.calls[0][0]).toContain('[CLIENT] GET');
-      expect(infoSpy.mock.calls[0][0]).toContain(newLocal);
+      expect(infoSpy.mock.calls[0][0]).toContain(testUrl);
+    });
+  });
+
+  describe('stream push interception and asset skipping', () => {
+    it('should intercept req.push without consuming or switching stream into flowing mode', async () => {
+      const { Readable } = await import('stream');
+      const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+      const middleware = createRequestLoggerMiddleware({ prefix: '/api', logBody: true, colors: false });
+
+      const stream = new Readable({
+        read() {},
+      });
+      (stream as any).url = '/api/upload';
+      (stream as any).method = 'POST';
+
+      let downstreamReadData = '';
+      const res = { statusCode: 200, end: vi.fn() } as any;
+
+      let readPromise: Promise<void> | undefined;
+
+      middleware(stream as any, res, () => {
+        // Stream should NOT be in flowing mode (flowing is null or false)
+        expect(stream.readableFlowing).not.toBe(true);
+
+        // Downstream listener attaches later
+        readPromise = new Promise<void>((resolve) => {
+          stream.on('data', (chunk) => {
+            downstreamReadData += chunk.toString();
+          });
+          stream.on('end', resolve);
+        });
+      });
+
+      // Push chunks through stream
+      stream.push('{"hello":"world"}');
+      stream.push(null); // EOF
+
+      await readPromise;
+      res.end();
+
+      expect(downstreamReadData).toBe('{"hello":"world"}');
+      expect(infoSpy).toHaveBeenCalledTimes(1);
+      expect(infoSpy.mock.calls[0][0]).toContain('"hello": "world"');
+    });
+
+    it('should skip assets with query strings and hash anchors when skipAssets is enabled', async () => {
+      const { shouldSkip } = await import('../lib/utils/filter.utils');
+      expect(shouldSkip('/assets/logo.svg?v=123', { skipAssets: true })).toBe(true);
+      expect(shouldSkip('/assets/style.css#main', { skipAssets: true })).toBe(true);
+      expect(shouldSkip('/bundle.js?build=prod&v=1.2', { skipAssets: true })).toBe(true);
+      expect(shouldSkip('/api/users?name=test', { skipAssets: true })).toBe(false);
     });
   });
 });

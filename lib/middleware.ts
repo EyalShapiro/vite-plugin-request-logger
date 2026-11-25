@@ -66,7 +66,24 @@ export function createRequestLoggerMiddleware(userOptions: LoggerOptions = {}): 
             rawStreamBody = safeJsonStringify(initialBody, '{}') || '';
           }
         }
-        if (typeof req.on === 'function') {
+
+        // Tap the stream without adding a 'data' listener, which would switch it
+        // into flowing mode and drop chunks before the application reads them.
+        if (typeof req.push === 'function') {
+          const originalPush = req.push.bind(req) as (
+            chunk: unknown,
+            encoding?: BufferEncoding,
+          ) => boolean;
+          req.push = function interceptedPush(chunk: unknown, encoding?: BufferEncoding): boolean {
+            if (chunk) {
+              safeExec(() => {
+                rawStreamBody += parseStreamChunk(chunk);
+              });
+            }
+            return originalPush(chunk, encoding);
+          };
+        } else if (typeof req.on === 'function') {
+          // Non-Readable emitters (e.g. test doubles): fall back to a data listener.
           req.on('data', (chunk) => {
             safeExec(() => {
               rawStreamBody += parseStreamChunk(chunk);

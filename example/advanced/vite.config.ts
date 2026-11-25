@@ -4,11 +4,15 @@
  * Vite 5 configuration for the **advanced** vite-plugin-request-logger example.
  *
  * This config demonstrates every available plugin option:
+ * - `enabled`          — toggle plugin execution
+ * - `apply`            — scope plugin to dev/preview servers ('serve')
  * - `prefix`           — only `/api/*` requests are logged
  * - `format`           — `'dev'` colored format
  * - `logBody`          — pretty-prints POST/PUT/PATCH/DELETE bodies
  * - `logHeaders`       — captures and logs all request headers
- * - `redactKeys`       — hides `password`, `token`, `secret`, `authorization`
+ * - `redactKeys`       — hides `password`, `token`, `secret`, `authorization`, `apiKey`
+ * - `redactValue`      — custom placeholder or field omission ('[REDACTED]')
+ * - `skipAssets`       — ignores asset requests (.js, .css, images, fonts)
  * - `logToFile`        — appends plain-text logs to `logs/requests.log`
  * - `colors`           — ANSI colors in the terminal
  * - `maxBodyLength`    — truncates large bodies after 2000 characters
@@ -47,6 +51,12 @@ export default defineConfig(({ mode }) => {
       mockApi(),
       // ── vite-plugin-request-logger (all options) ──────────────────────────────
       viteRequestLogger({
+        /** Enable or disable the plugin (ideal for env vars). */
+        enabled: true,
+
+        /** Scope plugin to dev and preview servers only. */
+        apply: 'serve',
+
         /** Only log requests whose URL starts with /api. */
         prefix: '/api',
 
@@ -67,6 +77,12 @@ export default defineConfig(({ mode }) => {
          * Matching is case-insensitive.
          */
         redactKeys: ['password', 'token', 'secret', 'authorization', 'apiKey'],
+
+        /** Custom replacement placeholder or omission strategy. */
+        redactValue: '[REDACTED]',
+
+        /** Skip asset requests (.js, .css, images, fonts). */
+        skipAssets: true,
 
         /**
          * Append plain-text (no ANSI) logs to this file.
@@ -97,6 +113,7 @@ export default defineConfig(({ mode }) => {
     },
   };
 });
+
 function mockApi(): PluginOption {
   return {
     name: 'mock-api',

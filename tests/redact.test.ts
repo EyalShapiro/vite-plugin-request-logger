@@ -91,6 +91,53 @@ describe('Redaction & Body / Header Processing', () => {
       expect(resultHidden).not.toContain('secret');
       expect(resultHidden).toContain('"visible": "yes"');
     });
+
+    it('should redact non-string values like numbers, booleans, and null in redactWithRegex', () => {
+      const rawText = '{"pin": 1234, "isAdmin": true, "secret": false, "token": null, "safe": "val"}';
+      const result = redactWithRegex(rawText, ['pin', 'isAdmin', 'secret', 'token']);
+      expect(result).toContain('"pin": "[REDACTED]"');
+      expect(result).toContain('"isAdmin": "[REDACTED]"');
+      expect(result).toContain('"secret": "[REDACTED]"');
+      expect(result).toContain('"token": "[REDACTED]"');
+      expect(result).toContain('"safe": "val"');
+      expect(result).not.toContain('1234');
+      expect(result).not.toContain('true');
+      expect(result).not.toContain('false');
+    });
+
+    it('should properly escape special regex characters in redactKeys', () => {
+      const rawText = '{"api.key": "val1", "apiXkey": "val2", "user(id)": 999, "auth[token]": "secret3"}';
+      const result = redactWithRegex(rawText, ['api.key', 'user(id)', 'auth[token]']);
+      expect(result).toContain('"api.key": "[REDACTED]"');
+      expect(result).toContain('"apiXkey": "val2"');
+      expect(result).toContain('"user(id)": "[REDACTED]"');
+      expect(result).toContain('"auth[token]": "[REDACTED]"');
+      expect(result).not.toContain('val1');
+      expect(result).not.toContain('999');
+      expect(result).not.toContain('secret3');
+    });
+
+    it('should safely handle circular references without stack overflow', () => {
+      const circular: any = { name: 'safe', token: 'secret123' };
+      circular.self = circular;
+      circular.nested = { parent: circular, password: 'mypassword' };
+
+      const result = redact(circular, ['token', 'password']);
+      expect(result.token).toBe(DEFAULT_REDACTED_VAL);
+      expect(result.self).toBe('[Circular]');
+      expect(result.nested.password).toBe(DEFAULT_REDACTED_VAL);
+      expect(result.nested.parent).toBe('[Circular]');
+    });
+
+    it('should redact exotic numbers like scientific notation, negative numbers and zero in redactWithRegex', () => {
+      const rawText = '{"pin": -0, "code": +42, "rate": -1.25e-3, "limit": 1000000}';
+      const result = redactWithRegex(rawText, ['pin', 'code', 'rate', 'limit']);
+      expect(result).toContain('"pin": "[REDACTED]"');
+      expect(result).toContain('"code": "[REDACTED]"');
+      expect(result).toContain('"rate": "[REDACTED]"');
+      expect(result).toContain('"limit": "[REDACTED]"');
+      expect(result).not.toContain('-1.25e-3');
+    });
   });
 
   describe('integration tests with request logger', () => {

@@ -11,7 +11,7 @@ export const ASSET_REGEX =
  * Checks whether an incoming request URL should be skipped from logging
  * according to `skipAssets` or `ignorePaths` configurations.
  *
- * @param {string | undefined} url - The request URL path.
+ * @param {string | null | undefined} url - The request URL path.
  * @param {LoggerOptions} options - Logger options.
  * @returns {boolean} `true` if the request should be skipped; otherwise `false`.
  *
@@ -24,13 +24,14 @@ export const ASSET_REGEX =
 export function shouldSkip(url: string | null | undefined, options: LoggerOptions): boolean {
   if (!url) return false;
 
-  if (options.skipAssets && ASSET_REGEX.test(url)) return true;
+  if (options.skipAssets && ASSET_REGEX.test(url.split('?')[0].split('#')[0])) return true;
   const ig = options?.ignorePaths;
 
   if (!ig?.length) return false;
 
   return ig.some((path) => (typeof path === 'string' ? url.startsWith(path) : path?.test(url)));
 }
+
 /**
  * Determines whether the current incoming request should be logged
  * based on custom `filter` function, `prefix` matching, and skip rules.
@@ -49,14 +50,15 @@ export function getShouldLog(
   normalizedPrefix: string,
   logger: CustomLogger | ReturnLogger,
 ): boolean {
-  const newLocal = () => {
+  const evaluateFilter = (): boolean => {
     if (shouldSkip(url, options)) return false;
     if (options.filter) {
       return Boolean(options.filter(req));
     }
     return url.startsWith(normalizedPrefix);
   };
-  return safeExec(newLocal, false, (filterErr: unknown) => {
+
+  return safeExec(evaluateFilter, false, (filterErr: unknown) => {
     if (!options.silentOnError) {
       logger.error?.(
         '[vite-plugin-request-logger] Custom filter function threw an error:',

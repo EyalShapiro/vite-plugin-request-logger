@@ -20,26 +20,6 @@ export interface InterceptResponseOptions {
 }
 
 /**
- * Creates an error logging callback for `safeExec` that honors the `silentOnError` option.
- *
- * @param {ReturnLogger} logger - The logger instance.
- * @param {boolean | undefined} silentOnError - Whether to suppress error logging.
- * @param {string} contextMessage - Descriptive prefix for the error log.
- * @returns {(err: unknown) => void} Safe error handler function.
- */
-function createErrorHandler(
-  logger: ReturnLogger,
-  silentOnError: boolean | undefined,
-  contextMessage: string,
-): (err: unknown) => void {
-  return (error: unknown) => {
-    if (!silentOnError) {
-      logger.error(`[vite-plugin-request-logger] ${contextMessage}`, error);
-    }
-  };
-}
-
-/**
  * Monkey-patches `res.end` to capture response status, calculate duration,
  * assemble formatted log message (with headers and body), and dispatch to logger/transports.
  */
@@ -52,9 +32,15 @@ export function interceptResponseEnd({
   method,
   startTime,
   getRawBody,
-}: InterceptResponseOptions): void {
+}: InterceptResponseOptions) {
   const originalEnd = res.end;
-
+  function handlerError(contextMessage: string) {
+    return (error: unknown) => {
+      if (!options?.silentOnError) {
+        logger.error(`[vite-plugin-request-logger] ${contextMessage}`, error);
+      }
+    };
+  }
   res.end = function interceptedEnd(...args: unknown[]) {
     const logTask = () => {
       const duration = (performance.now() - startTime).toFixed(2);
@@ -75,12 +61,14 @@ export function interceptResponseEnd({
         safeExec(
           () => {
             const custom = options.customMsg?.(req, res, parseFloat(duration));
-            if (custom && typeof custom === 'string' && custom.trim()) {
-              logMessage += ` ${custom.trim()}`;
+            if (custom && typeof custom === 'string') {
+              const trimmedCustom = custom.trim();
+              if (!trimmedCustom) return;
+              logMessage += ` ${trimmedCustom}`;
             }
           },
           undefined,
-          createErrorHandler(logger, options.silentOnError, 'customMsg callback threw an error:'),
+          handlerError('customMsg callback threw an error:'),
         );
       }
 
@@ -108,11 +96,7 @@ export function interceptResponseEnd({
       }
     };
 
-    safeExec(
-      logTask,
-      undefined,
-      createErrorHandler(logger, options.silentOnError, 'Logging failed:'),
-    );
+    safeExec(logTask, undefined, handlerError('Logging failed:'));
 
     // Invoke the original res.end to complete the HTTP response
     return originalEnd.apply(this, args as never);

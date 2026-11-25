@@ -1,14 +1,61 @@
 import type { LoggerOptions } from '../types';
+import { DEFAULT_REDACTED_VAL } from '../utils/redact';
 
 const REDACT_KEYS = [
+  // Authentication
   'token',
-  'password',
-  'secret',
+  'accessToken',
+  'access_token',
+  'refreshToken',
+  'refresh_token',
+  'idToken',
+  'id_token',
   'authorization',
-  'cookie',
+  'authorization_token',
+  'bearer',
+
+  // Passwords & secrets
+  'password',
+  'passwd',
+  'pass',
+  'secret',
+  'clientSecret',
+  'client_secret',
+  'clientKey',
+  'privateKey',
+  'private_key',
   'apiKey',
   'api_key',
-  'authorization_token',
+  'appKey',
+  'app_secret',
+
+  // Cookies & sessions
+  'cookie',
+  'set-cookie',
+  'session',
+  'sessionId',
+  'session_id',
+  'sesId',
+  'csrf',
+  'xsrf',
+
+  // Verification
+  'otp',
+  'verificationCode',
+  'verification_code',
+  'mfaCode',
+  'pin',
+
+  // Payment information
+  'creditCard',
+  'credit_card',
+  'cardNumber',
+  'card_number',
+  'cvv',
+  'cvc',
+  'iban',
+  'accountNumber',
+  'bankAccount',
 ] as const satisfies LoggerOptions['redactKeys'];
 
 export const DEFAULT_OPTIONS = {
@@ -41,7 +88,7 @@ export const DEFAULT_OPTIONS = {
   /** Keys whose values are replaced with [REDACTED] in body and headers. */
   redactKeys: REDACT_KEYS,
   /** Default redaction placeholder. */
-  redactValue: '[REDACTED]',
+  redactValue: DEFAULT_REDACTED_VAL,
   /** File path to append logs into. Undefined means no file logging. */
   logToFile: undefined,
   /** Enable ANSI colors in terminal output. */

@@ -1,3 +1,4 @@
+import { DEFAULT_REDACTED_VAL } from '../utils/redact';
 import { DEFAULT_SENSITIVE_INPUT_TYPES } from './constants';
 
 /**
@@ -43,15 +44,16 @@ export function sanitizeValue(
 
   if (isInput) {
     const input = element as HTMLInputElement;
-    const inputType = (input.type || input.getAttribute?.('type') || '').toLowerCase();
-    if (maskInputValues || sensitiveInputTypes.includes(inputType)) {
-      return '[REDACTED]';
+    const inputType = (input?.type || input.getAttribute?.('type') || '').toLowerCase();
+    if (maskInputValues || sensitiveInputTypes?.includes(inputType)) {
+      return DEFAULT_REDACTED_VAL;
     }
   }
 
+  const isSelected = maskSelectors.some((selector) => element?.matches?.(selector));
   // Redact content matching any configured CSS selector
-  if (maskSelectors.some((selector) => element.matches?.(selector))) {
-    return '[REDACTED]';
+  if (isSelected) {
+    return DEFAULT_REDACTED_VAL;
   }
 
   return value;

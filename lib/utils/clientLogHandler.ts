@@ -18,6 +18,9 @@ export interface ClientLogPayload {
   duration?: string | number;
 }
 
+type LogMsg = (msg: string) => void;
+const LOG_PREFIX = '[CLIENT]';
+
 /**
  * Handles incoming client log beacon requests POSTed to `/__vprl_log`.
  * Formats the log message and writes it to the server logger.
@@ -31,7 +34,7 @@ export function handleClientLogEndpoint(
   req: IncomingMessage,
   res: ServerResponse,
   options: LoggerOptions,
-  logger: { info: (msg: string) => void },
+  logger: { info: LogMsg },
 ): void {
   let body = '';
   req.on('data', (chunk) => {
@@ -49,7 +52,7 @@ export function handleClientLogEndpoint(
 
         const formatted = formatMessage({
           format: options.format,
-          method: `[CLIENT] ${method}`,
+          method: `${LOG_PREFIX} ${method}`,
           url,
           status,
           responseTimeMs: duration,

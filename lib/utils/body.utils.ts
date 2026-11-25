@@ -71,9 +71,7 @@ export function extractRequestBody(req: RequestWithBody, rawStreamBody: string):
  * ```
  */
 export function formatRequestBody(candidateBody: unknown, options: LoggerOptions): string {
-  if (isEmpty(candidateBody)) {
-    return '';
-  }
+  if (isEmpty(candidateBody)) return '';
 
   const formatted = processBody(candidateBody, options);
   if (!formatted.trim()) return '';
