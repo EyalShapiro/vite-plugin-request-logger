@@ -4,13 +4,14 @@ import type { ReturnLogger } from './resolveLogger';
 import { safeExec } from './safe-exec';
 
 /** Regular expression to detect common static asset extensions. */
-export const ASSET_REGEX = /\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eot|webp|avif|mp4|webm)$/i;
+export const ASSET_REGEX =
+  /\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eot|webp|avif|mp4|webm)$/i;
 
 /**
  * Checks whether an incoming request URL should be skipped from logging
  * according to `skipAssets` or `ignorePaths` configurations.
  *
- * @param {string | undefined} url - The request URL path.
+ * @param {string | null | undefined} url - The request URL path.
  * @param {LoggerOptions} options - Logger options.
  * @returns {boolean} `true` if the request should be skipped; otherwise `false`.
  *
@@ -20,18 +21,15 @@ export const ASSET_REGEX = /\.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eo
  * shouldSkip('/api/users', { skipAssets: true }); // false
  * ```
  */
-export function shouldSkip(url: string | undefined, options: LoggerOptions): boolean {
+export function shouldSkip(url: string | null | undefined, options: LoggerOptions): boolean {
   if (!url) return false;
 
-  if (options.skipAssets && ASSET_REGEX.test(url)) return true;
+  if (options.skipAssets && ASSET_REGEX.test(url.split('?')[0].split('#')[0])) return true;
+  const ig = options?.ignorePaths;
 
-  if (options.ignorePaths && options.ignorePaths.length > 0) {
-    return options.ignorePaths.some((path) => {
-      return typeof path === 'string' ? url.startsWith(path) : path.test(url);
-    });
-  }
+  if (!ig?.length) return false;
 
-  return false;
+  return ig.some((path) => (typeof path === 'string' ? url.startsWith(path) : path?.test(url)));
 }
 
 /**
@@ -52,20 +50,20 @@ export function getShouldLog(
   normalizedPrefix: string,
   logger: CustomLogger | ReturnLogger,
 ): boolean {
-  return safeExec(
-    () => {
-      if (shouldSkip(url, options)) return false;
-      if (options.filter) return Boolean(options.filter(req));
-      return url.startsWith(normalizedPrefix);
-    },
-    false,
-    (filterErr: unknown) => {
-      if (!options.silentOnError) {
-        logger.error?.(
-          '[vite-plugin-request-logger] Custom filter function threw an error:',
-          filterErr,
-        );
-      }
-    },
-  );
+  const evaluateFilter = (): boolean => {
+    if (shouldSkip(url, options)) return false;
+    if (options.filter) {
+      return Boolean(options.filter(req));
+    }
+    return url.startsWith(normalizedPrefix);
+  };
+
+  return safeExec(evaluateFilter, false, (filterErr: unknown) => {
+    if (!options.silentOnError) {
+      logger.error?.(
+        '[vite-plugin-request-logger] Custom filter function threw an error:',
+        filterErr,
+      );
+    }
+  });
 }

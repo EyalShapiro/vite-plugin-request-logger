@@ -117,8 +117,3 @@ export function getClientInterceptorScript(options: ClientInterceptorScriptOptio
   }
 })();`;
 }
-
-/**
- * Default self-executing client-side JavaScript snippet injected into the browser document head.
- */
-export const CLIENT_INTERCEPTOR_SCRIPT = getClientInterceptorScript();

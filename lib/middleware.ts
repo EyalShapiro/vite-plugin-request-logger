@@ -30,9 +30,9 @@ export type ConnectMiddleware = (
  * @returns {ConnectMiddleware} Connect/Express middleware function.
  */
 export function createRequestLoggerMiddleware(userOptions: LoggerOptions = {}): ConnectMiddleware {
-  const options = { ...DEFAULT_OPTIONS, ...userOptions } as LoggerOptions;
-  const logger = resolveLogger(options.logger);
-  const normalizedPrefix = normalizePrefix(options.prefix);
+  const options: Readonly<LoggerOptions> = { ...DEFAULT_OPTIONS, ...userOptions };
+  const logger = resolveLogger(options?.logger);
+  const normalizedPrefix = normalizePrefix(options?.prefix);
 
   return function requestLoggerMiddleware(
     req: IncomingMessage,
@@ -57,16 +57,33 @@ export function createRequestLoggerMiddleware(userOptions: LoggerOptions = {}): 
       const method = req?.method || 'GET';
       let rawStreamBody = '';
 
-      if (options.logBody) {
-        const initialBody = (req as RequestWithBody).body;
-        if (initialBody !== undefined && initialBody !== null) {
-          rawStreamBody =
-            typeof initialBody === 'string'
-              ? initialBody
-              : safeJsonStringify(initialBody, '{}') || '';
+      if (options?.logBody) {
+        const initialBody = (req as RequestWithBody)?.body;
+        if (initialBody != null) {
+          if (typeof initialBody === 'string') {
+            rawStreamBody = initialBody;
+          } else {
+            rawStreamBody = safeJsonStringify(initialBody, '{}') || '';
+          }
         }
 
-        if (typeof req.on === 'function') {
+        // Tap the stream without adding a 'data' listener, which would switch it
+        // into flowing mode and drop chunks before the application reads them.
+        if (typeof req.push === 'function') {
+          const originalPush = req.push.bind(req) as (
+            chunk: unknown,
+            encoding?: BufferEncoding,
+          ) => boolean;
+          req.push = function interceptedPush(chunk: unknown, encoding?: BufferEncoding): boolean {
+            if (chunk) {
+              safeExec(() => {
+                rawStreamBody += parseStreamChunk(chunk);
+              });
+            }
+            return originalPush(chunk, encoding);
+          };
+        } else if (typeof req.on === 'function') {
+          // Non-Readable emitters (e.g. test doubles): fall back to a data listener.
           req.on('data', (chunk) => {
             safeExec(() => {
               rawStreamBody += parseStreamChunk(chunk);

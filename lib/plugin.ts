@@ -1,4 +1,4 @@
-import type { LoggerOptions } from './types';
+import type { LoggerOptions, PluginApply } from './types';
 import { createRequestLoggerMiddleware, type ConnectMiddleware } from './middleware';
 import { getClientInterceptorScript } from './client-interceptor';
 
@@ -22,22 +22,39 @@ export interface InjectedHtmlTag {
 }
 
 /**
+ * Context object passed to Vite's `transformIndexHtml` hook.
+ */
+export interface IndexHtmlTransformContext {
+  server?: unknown;
+  bundle?: unknown;
+  filename?: string;
+  path?: string;
+  chunk?: unknown;
+}
+
+/**
  * Type representing the Vite plugin configuration object returned by `viteRequestLogger`.
  */
 export interface VitePluginObject {
   name: string;
+  apply?: PluginApply;
   enforce?: 'pre' | 'post';
   configureServer?: (server: MiddlewareServer) => (() => void) | void;
   configurePreviewServer?: (server: MiddlewareServer) => (() => void) | void;
-  transformIndexHtml?: (html: string) => { html: string; tags: InjectedHtmlTag[] };
+  transformIndexHtml?: (
+    html: string,
+    ctx?: IndexHtmlTransformContext,
+  ) => { html: string; tags: InjectedHtmlTag[] } | string | void;
 }
 
 /**
  * A Morgan-like HTTP request logging plugin for Vite.
  *
- * - Intercepts requests in the Vite dev server and preview server middleware chains.
+ * - Intercepts requests in Vite dev and preview servers.
  * - Logs each request with HTTP method, URL, status code, response time, and optional body/headers.
- * - Injects client-side fetch & XHR interceptors into HTML for full visibility in the browser console.
+ * - Injects client-side fetch & XHR interceptors into HTML for dev console visibility.
+ * - Defaults to `apply: 'serve'` to completely prevent script injection in production builds.
+ * - Supports `enabled` and `disabled` flags for instant environment-based toggling.
  *
  * @param {LoggerOptions} [userOptions={}] - Configuration options for the logger.
  * @returns {VitePluginObject} A Vite plugin object to include in `vite.config.ts` `plugins: []`.
@@ -51,20 +68,38 @@ export interface VitePluginObject {
  * export default defineConfig({
  *   plugins: [
  *     viteRequestLogger({
+ *       enabled: process.env.NODE_ENV !== 'production',
  *       prefix: '/api',
  *       format: 'dev',
- *       logBody: true,
- *       redactKeys: ['password', 'token'],
  *     }),
  *   ],
  * });
  * ```
  */
 export function viteRequestLogger(userOptions: LoggerOptions = {}): VitePluginObject {
+  const isEnabled = userOptions.enabled !== false && !userOptions.disabled;
+  const applyOption = userOptions.apply ?? 'serve';
+
+  if (!isEnabled) {
+    return {
+      name: PLUGIN_NAME,
+      apply: () => false,
+      enforce: 'pre',
+      configureServer() {},
+      configurePreviewServer() {},
+      transformIndexHtml(html: string) {
+        return { html, tags: [] };
+      },
+    };
+  }
+
   const middleware = createRequestLoggerMiddleware(userOptions);
+  const shouldInjectClientScript =
+    userOptions.injectClientScript !== false && !userOptions.disableClientScript;
 
   return {
     name: PLUGIN_NAME,
+    apply: applyOption,
     // Run before other plugins so the middleware is registered early
     enforce: 'pre',
 
@@ -76,7 +111,12 @@ export function viteRequestLogger(userOptions: LoggerOptions = {}): VitePluginOb
       server.middlewares.use(middleware);
     },
 
-    transformIndexHtml(html: string) {
+    transformIndexHtml(html: string, ctx?: IndexHtmlTransformContext) {
+      // Guard: do not inject if script is disabled or if invoked during production build
+      if (!shouldInjectClientScript || (ctx && !ctx.server && ctx.bundle)) {
+        return { html, tags: [] };
+      }
+
       const scriptCode = getClientInterceptorScript({
         disableDevToolsConsole: Boolean(userOptions.disableClientLogs),
       });

@@ -12,6 +12,22 @@ import type { LogFunction, LoggerOptions } from '../types';
 export const noop: LogFunction = () => {};
 
 /**
+ * Checks whether a candidate body or value is considered empty (undefined, null, or empty string).
+ *
+ * @param {unknown} value - The value to check.
+ * @returns {boolean} `true` if undefined, null, or empty string; `false` otherwise.
+ *
+ * @example
+ * isEmpty(undefined); // => true
+ * isEmpty(null);      // => true
+ * isEmpty('');        // => true
+ * isEmpty('data');    // => false
+ */
+export function isEmpty(value: unknown): boolean {
+  return value === undefined || value === null || value === '';
+}
+
+/**
  * Truncates a formatted text/body string to a specified maximum length
  * and appends a `[truncated]` marker at the end.
  *

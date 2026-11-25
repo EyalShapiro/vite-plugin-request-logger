@@ -37,6 +37,8 @@ Intercepts requests inside the Vite dev-server middleware chain and prints each 
 - 🦾 **Full TypeScript** — complete types and IntelliSense for all options
 - 🧩 **Standalone middleware** — use `createRequestLoggerMiddleware` in Express, Fastify, or any Node.js server
 - 🌐 **Browser console** — auto-injects a client-side interceptor for fetch & XHR visibility
+- 🛡️ **Zero production overhead** — defaults to `apply: 'serve'` ensuring 0KB and zero script injection in production builds
+- 🔄 **Stream-safe body tapping** — intercepts `req.push` without switching streams to flowing mode, preventing body-parser hangs
 - 💻 **Vite CLI binary** — zero-config instant dev server logging (`npx vprl` / `npx vite-plugin-request-logger`)
 
 ---
@@ -142,12 +144,14 @@ vprl preview
 
 ```ts
 viteRequestLogger({
+  enabled: true, // Toggle plugin execution (e.g. process.env.NODE_ENV !== 'production')
   prefix: '/api', // Only log URLs that start with this path
   format: 'dev', // 'dev' | 'tiny' | 'short' | 'combined'
   logBody: true, // Log request body (POST / PUT / PATCH / DELETE)
   maxBodyLength: 1000, // Truncate body output at N characters
   logHeaders: false, // Log all request headers
   redactKeys: ['password', 'token', 'secret'], // Redact sensitive fields
+  redactValue: '[REDACTED]', // Custom placeholder, or false / { hidden: true } to omit key
   logToFile: 'logs/dev.log', // Also write logs to a file (optional)
   colors: true, // ANSI colors in terminal
   timezone: 'he-IL', // Locale for timestamps (BCP 47)
@@ -159,6 +163,11 @@ viteRequestLogger({
 
 | Option          | Type                                       | Default                         | Description                                                                             |
 | :-------------- | :----------------------------------------- | :------------------------------ | :-------------------------------------------------------------------------------------- |
+| `enabled`            | `boolean`                                  | `true`                          | Enable or disable plugin completely (ideal for env vars).                               |
+| `disabled`           | `boolean`                                  | `false`                         | Convenience inverse toggle for `enabled`.                                               |
+| `apply`              | `'serve' | 'build' | Function`               | `'serve'`                       | Vite command scope. Defaults to `'serve'` to prevent any production injection.         |
+| `injectClientScript` | `boolean`                                  | `true`                          | Inject browser fetch/XHR interceptor into index.html during development.               |
+| `disableClientScript`| `boolean`                                  | `false`                         | Convenience inverse toggle for `injectClientScript`.                                  |
 | `prefix`        | `string`                                   | `'/api'`                        | Only log requests whose URL starts with this prefix. Use `'/'` for all.                 |
 | `filter`        | `(req) => boolean`                         | `undefined`                     | Custom filter function (overrides `prefix` when provided).                              |
 | `customMsg`     | `(req, res, responseTimeMs) => string`     | `undefined`                     | Callback returning a custom suffix string to append to log lines.                       |
@@ -168,12 +177,13 @@ viteRequestLogger({
 | `maxBodyLength` | `number`                                   | `1000`                          | Max characters of body to display before truncating.                                    |
 | `logHeaders`    | `boolean`                                  | `false`                         | Include all request headers in log output.                                              |
 | `redactKeys`    | `string[]`                                 | `['password','token','secret']` | Keys replaced with `[REDACTED]` in bodies & headers (case-insensitive).                 |
+| `redactValue`   | `string \| false \| RedactOption`          | `'[REDACTED]'`                  | Custom placeholder for redacted keys, or `false` / `{ hidden: true }` to omit key.     |
 | `logToFile`     | `string`                                   | `undefined`                     | Path to append plain-text logs (e.g. `'logs/requests.log'`).                            |
 | `colors`        | `boolean`                                  | `true`                          | Enable ANSI colors in terminal output.                                                  |
 | `timezone`      | `string \| ((d: Date) => string)`          | `'he-IL'`                       | BCP 47 locale for timestamp formatting (e.g. `'en-US'`) or a custom formatter function. |
 | `ignorePaths`   | `(string \| RegExp)[]`                     | `undefined`                     | Paths or patterns to exclude from logging (e.g. `['/health', /^\/assets\//]`).          |
 | `skipAssets`        | `boolean`                                  | `false`                         | Skip logging of static asset requests (`.js`, `.css`, images, fonts, …).                |
-| `disableClientLogs` | `boolean`                                  | `false`                         | Disable injecting client-side browser console logging script.                           |
+| `disableClientLogs` | `boolean`                                  | `false`                         | Suppress browser DevTools console output while preserving server-side telemetry.        |
 | `silentOnError`     | `boolean`                                  | `true`                          | Silently catch internal plugin errors to prevent dev server crashes.                    |
 
 ---
@@ -208,6 +218,18 @@ viteRequestLogger({ prefix: '/' });
 ```ts
 viteRequestLogger({
   redactKeys: ['password', 'token', 'secret', 'apiKey', 'authorization', 'ssn'],
+});
+```
+
+### Custom redaction placeholder or field omission
+
+```ts
+viteRequestLogger({
+  redactKeys: ['password', 'token', 'secret', 'pin'],
+  // Custom mask string:
+  redactValue: '***',
+  // Or completely omit sensitive fields from output:
+  // redactValue: false, // or { hidden: true }
 });
 ```
 
@@ -607,7 +629,11 @@ The plugin registers a middleware in Vite's dev server using `configureServer`. 
 
 **Request filtering:** Only URLs that start with `prefix` (default: `/api`) are logged. Vite's own HMR, source-file, and asset requests are always ignored without any extra configuration.
 
-**Body capture:** For mutating methods (POST, PUT, PATCH, DELETE), request body chunks are collected via `req.on('data', …)` before `res.end` fires. The body is then pretty-printed (if JSON) and redacted before logging.
+**Stream-safe body capture:** For mutating methods (POST, PUT, PATCH, DELETE), request body chunks are captured transparently by wrapping `req.push`. This avoids attaching premature `data` listeners that would switch the Node.js stream into flowing mode, preventing request hangs when downstream body parsers (like `express.json()` or custom async handlers) consume the stream. The captured body is safely parsed, formatted, and redacted before logging.
+
+**Dual client & server interception:** The plugin injects a tiny script during development that wraps `window.fetch` and `XMLHttpRequest`. In addition to colorful browser console output, client network events are beaconed back to `/__vprl_log` to be logged uniformly in your server terminal.
+
+**Zero production footprint:** Defaults to `apply: 'serve'` and includes build-context guards in `transformIndexHtml`, ensuring that no scripts, interceptors, or endpoints are ever injected into your production `dist/` bundles.
 
 **File logging:** Logs are written to disk asynchronously (non-blocking) using `fs/promises`. ANSI color codes are stripped before writing so the file contains clean plain text.
 

@@ -6,6 +6,13 @@ import { requestStore } from './store';
  * Connect-compatible middleware that extracts (or generates) a Trace ID
  * from the incoming request and stores it in {@link requestStore} for
  * the duration of the request lifecycle.
+ *
+ * @returns {(req: IncomingMessage, res: ServerResponse, next: () => void) => void} Connect middleware function.
+ *
+ * @example
+ * ```ts
+ * app.use(vprlTraceMiddleware());
+ * ```
  */
 export function vprlTraceMiddleware() {
   return (req: IncomingMessage, res: ServerResponse, next: () => void) => {

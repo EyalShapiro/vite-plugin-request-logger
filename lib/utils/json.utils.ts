@@ -82,7 +82,6 @@ export function safeJsonStringify<T = unknown>(
  * safeJsonStringify(circularObj, '{"fallback": true}');
  */
 export function safeJsonStringify<T = unknown>(obj: T, fallback?: string): string | undefined;
-
 export function safeJsonStringify<T = unknown>(
   obj: T,
   optionsOrFallback?: SafeJsonStringifyOptions | string,

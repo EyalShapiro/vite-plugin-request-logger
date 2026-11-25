@@ -56,10 +56,10 @@ export function setupClientListeners(config: ResolvedConfig, handlers: ListenerH
   if (config.enableInputTracking) {
     window.addEventListener(
       'change',
-      (e) =>
+      (event) =>
         runWhenIdle(() => {
           if (handlers.isPaused()) return;
-          const target = e.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+          const target = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
           if (!target || !['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return;
 
           const testId = target.getAttribute('data-testid');

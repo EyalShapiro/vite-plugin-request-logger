@@ -5,13 +5,17 @@
 /**
  * Circuit breaker states for network resilience.
  */
-export const CircuitBreakerState = {
+export const CIRCUIT_BREAKER_STATE = {
   CLOSED: 'CLOSED',
   OPEN: 'OPEN',
 } as const;
 
-export type CircuitBreakerState =
-  (typeof CircuitBreakerState)[keyof typeof CircuitBreakerState];
+export type CIRCUIT_BREAKER_STATE =
+  (typeof CIRCUIT_BREAKER_STATE)[keyof typeof CIRCUIT_BREAKER_STATE];
+
+/** Backwards-compatible alias for {@link CIRCUIT_BREAKER_STATE}. */
+export const CircuitBreakerState = CIRCUIT_BREAKER_STATE;
+export type CircuitBreakerState = CIRCUIT_BREAKER_STATE;
 
 /**
  * Supported telemetry event types captured by the VPRL client.
@@ -24,7 +28,15 @@ export type CircuitBreakerState =
  * | `navigation` | A fetch/network request was made (via interceptor)   |
  * | `custom`     | A manually tracked custom event                     |
  */
-export type VPRLEventType = 'click' | 'input' | 'error' | 'navigation' | 'custom';
+export type VPRLEventType =
+  | 'click'
+  | 'input'
+  | 'error'
+  | 'navigation'
+  | 'custom'
+  | 'doubleClick'
+  | 'focus'
+  | 'mouseOver';
 
 /**
  * A single telemetry event captured by the VPRL client.

@@ -69,20 +69,21 @@ export class VPRLClient {
 
   public trackEvent(event: VPRLEvent): void {
     if (this._paused) return;
-    if (event.type === 'click' && event.id) this._currentInteractionId = event.id;
+    if (event.type === 'click' && event.id) {
+      this._currentInteractionId = event.id;
+    }
 
     const enrichedEvent: VPRLEvent = {
       ...event,
       interactionId: event.interactionId ?? this._currentInteractionId,
     };
 
-    let finalEvent: VPRLEvent | null = enrichedEvent;
-    if (this.config.beforeSend) {
-      finalEvent = this.config.beforeSend(enrichedEvent);
-      if (finalEvent === null) {
-        this._totalDropped++;
-        return;
-      }
+    const beforeSend = this.config.beforeSend;
+    const finalEvent = beforeSend ? beforeSend(enrichedEvent) : enrichedEvent;
+
+    if (finalEvent === null) {
+      this._totalDropped++;
+      return;
     }
 
     if (this.queue.length >= this.config.maxQueueSize) {
@@ -101,7 +102,7 @@ export class VPRLClient {
   public async flush(): Promise<void> {
     if (this.queue.length === 0) return;
 
-    if (!this.breaker.canAttempt()) {
+    if (!this.breaker.canExecute()) {
       return;
     }
 
