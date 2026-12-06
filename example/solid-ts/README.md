@@ -1,5 +1,7 @@
 # SolidJS + Vike Example (`solid-ts`)
 
+[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/solid-ts)
+
 Example setup combining Vite, SolidJS, Vike (SSR and routing), and `vite-plugin-request-logger`.
 
 ## Overview

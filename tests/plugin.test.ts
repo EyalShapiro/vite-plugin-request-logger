@@ -75,47 +75,27 @@ describe('Vite Plugin Lifecycle & Setup', () => {
 
   it('should completely deactivate plugin when enabled is false', () => {
     const plugin = viteRequestLogger({ enabled: false });
-    expect(typeof plugin.apply).toBe('function');
-    expect((plugin.apply as any)({}, {})).toBe(false);
-
-    const mockUse = vi.fn();
-    const mockServer = { middlewares: { use: mockUse } } as any;
-    plugin.configureServer?.(mockServer);
-    plugin.configurePreviewServer?.(mockServer);
-    expect(mockUse).not.toHaveBeenCalled();
-
-    const transformHtml = plugin.transformIndexHtml as (html: string) => any;
-    const result = transformHtml('<html><head></head></html>');
-    expect(result.tags).toEqual([]);
+    expect(plugin).toEqual({ name: 'vite-plugin-request-logger', apply: 'serve' });
+    expect(plugin.configureServer).toBeUndefined();
+    expect(plugin.transformIndexHtml).toBeUndefined();
   });
 
   it('should completely deactivate plugin when disabled is true', () => {
     const plugin = viteRequestLogger({ disabled: true });
-    expect(typeof plugin.apply).toBe('function');
-    expect((plugin.apply as any)({}, {})).toBe(false);
-
-    const mockUse = vi.fn();
-    const mockServer = { middlewares: { use: mockUse } } as any;
-    plugin.configureServer?.(mockServer);
-    plugin.configurePreviewServer?.(mockServer);
-    expect(mockUse).not.toHaveBeenCalled();
-
-    const transformHtml = plugin.transformIndexHtml as (html: string) => any;
-    const result = transformHtml('<html><head></head></html>');
-    expect(result.tags).toEqual([]);
+    expect(plugin).toEqual({ name: 'vite-plugin-request-logger', apply: 'serve' });
+    expect(plugin.configureServer).toBeUndefined();
+    expect(plugin.transformIndexHtml).toBeUndefined();
   });
 
   it('should not inject client script when injectClientScript is false', () => {
     const plugin = viteRequestLogger({ injectClientScript: false });
-    const transformHtml = plugin.transformIndexHtml as (html: string) => any;
-    const result = transformHtml('<html><head></head></html>');
+    const result = plugin.transformIndexHtml?.('<html><head></head></html>') as { tags: unknown[] };
     expect(result.tags).toEqual([]);
   });
 
   it('should not inject client script when disableClientScript is true', () => {
     const plugin = viteRequestLogger({ disableClientScript: true });
-    const transformHtml = plugin.transformIndexHtml as (html: string) => any;
-    const result = transformHtml('<html><head></head></html>');
+    const result = plugin.transformIndexHtml?.('<html><head></head></html>') as { tags: unknown[] };
     expect(result.tags).toEqual([]);
   });
 

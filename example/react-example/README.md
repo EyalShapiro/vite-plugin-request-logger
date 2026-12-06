@@ -1,5 +1,7 @@
 # React Sandbox Example (Vite Request Logger)
 
+[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/react-example)
+
 This directory contains a React + TypeScript application demonstrating `vite-plugin-request-logger`.
 
 ## Features Demonstrated

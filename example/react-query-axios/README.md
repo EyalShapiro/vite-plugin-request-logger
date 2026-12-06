@@ -1,5 +1,7 @@
 # React Query + Axios Example
 
+[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/react-query-axios)
+
 `vite-plugin-request-logger` integration with React 19, `@tanstack/react-query`, Axios, React Router, and Tailwind CSS v4.
 
 ## Overview

@@ -259,4 +259,49 @@ export interface LoggerOptions {
    * @default false
    */
   disableClientLogs?: boolean;
+
+  /**
+   * Client-side URL filter for `fetch`, `XMLHttpRequest`, and `WebSocket`.
+   * Matches both relative paths (e.g. `'/api/v1'`) and full external URLs
+   * (e.g. `'https://api.external.com/v1'` or `'wss://ws.example.com'`).
+   * When omitted or empty, all non-ignored requests are logged.
+   */
+  apiUrls?: string | string[];
+
+  /**
+   * Alias for `apiUrls`.
+   */
+  endpoints?: string | string[];
+
+  /**
+   * Alias for `apiUrls`.
+   */
+  include?: string | string[];
+
+  /**
+   * Alias for `apiUrls`.
+   */
+  apiPaths?: string | string[];
+
+  /**
+   * Whether to intercept `window.WebSocket` connections and messages in the browser.
+   *
+   * @default true
+   */
+  logWebSocket?: boolean;
+
+  /**
+   * When `true`, logs requests only to the browser DevTools console (`console.group`)
+   * without sending `POST /__vprl_log` beacons to the server.
+   *
+   * @default false
+   */
+  consoleOnly?: boolean;
+
+  /**
+   * Patterns to ignore in the client-side interceptor before reading request bodies.
+   *
+   * @default [/\/@vite\//, /\/node_modules\//, /\.hot-update\./, /\/__vprl_log/]
+   */
+  ignorePatterns?: (string | RegExp)[];
 }

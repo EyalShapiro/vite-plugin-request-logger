@@ -1,5 +1,7 @@
 # Advanced Example (vite-plugin-request-logger)
 
+[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/advanced)
+
 Demonstrates all plugin options using Vite 5.
 
 ## Features shown

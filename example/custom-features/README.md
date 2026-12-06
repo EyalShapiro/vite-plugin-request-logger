@@ -1,5 +1,7 @@
 # Custom Features Example (vite-plugin-request-logger)
 
+[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/custom-features)
+
 Demonstrates custom `filter` functions, `customMsg` status annotations, external `logger` instances, and `@vprl/client` browser telemetry with configurable sensitive input types.
 
 ## Features Shown

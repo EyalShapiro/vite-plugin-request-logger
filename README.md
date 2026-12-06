@@ -1,16 +1,36 @@
 # vite-plugin-request-logger
 
-Created by [Eyal Shapiro](https://github.com/EyalShapiro/vite-plugin-request-logger)
-
+[![CI](https://github.com/EyalShapiro/vite-plugin-request-logger/actions/workflows/ci.yml/badge.svg)](https://github.com/EyalShapiro/vite-plugin-request-logger/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/vite-plugin-request-logger.svg)](https://www.npmjs.com/package/vite-plugin-request-logger)
 [![npm downloads](https://img.shields.io/npm/dm/vite-plugin-request-logger.svg)](https://www.npmjs.com/package/vite-plugin-request-logger)
 [![license](https://img.shields.io/npm/l/vite-plugin-request-logger.svg)](./LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue.svg)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-5%20%7C%206%20%7C%207%20%7C%208%2B-646cff.svg)](https://vitejs.dev/)
+[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/advanced)
 
-A Morgan-like HTTP request logger plugin for Vite 5, 6, 7, and 8+.
+HTTP request logger for Vite 5, 6, 7, and 8+ with body printing, PII redaction, standalone Express/Node middleware, and a zero-config CLI (`vprl`).
 
-It intercepts requests in the Vite dev-server middleware chain and prints each API call (method, URL, status code, response time, request body, and headers) to your terminal. It has zero runtime dependencies and requires no configuration to start.
+## Quick Start
+
+Run directly with zero config:
+
+```bash
+npx vprl dev
+```
+
+Or add the plugin to `vite.config.ts`:
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite';
+import viteRequestLogger from 'vite-plugin-request-logger';
+
+export default defineConfig({
+  plugins: [viteRequestLogger()], // defaults: prefix '/api', format 'dev', logBody true
+});
+```
+
+## Terminal Demo
 
 ```
 [00:12:34] POST   /api/users 201 +14.23ms
@@ -19,6 +39,16 @@ It intercepts requests in the Vite dev-server middleware chain and prints each A
     "password": "[REDACTED]"
   }
 ```
+
+<!-- Add terminal demo GIF/screenshot here: ![vprl terminal demo](./media/demo.gif) -->
+
+## Why `vite-plugin-request-logger`
+
+- Zero runtime dependencies.
+- Defaults to `apply: 'serve'` (0KB and no script injection in production builds).
+- Proxy-aware logging: captures requests before Vite forwards them to your backend.
+- Automatic PII redaction for sensitive keys (`password`, `token`, `secret`, `authorization`, etc.) in bodies and headers.
+- Standalone Connect/Express/Node middleware (`vite-plugin-request-logger/middleware`).
 
 ---
 
@@ -65,26 +95,6 @@ yarn add -D vite-plugin-request-logger
 ```bash
 bun add -D vite-plugin-request-logger
 ```
-
-Package links: [npm](https://www.npmjs.com/package/vite-plugin-request-logger) | [npmx](https://npmx.dev/package/vite-plugin-request-logger) | [Yarn](https://yarnpkg.com/package?q=vite-plugin-request-logger&name=vite-plugin-request-logger)
-
----
-
-## Quick Start
-
-```ts
-// vite.config.ts
-import { defineConfig } from 'vite';
-import viteRequestLogger from 'vite-plugin-request-logger';
-
-export default defineConfig({
-  plugins: [
-    viteRequestLogger(), // defaults: prefix '/api', format 'dev', logBody true
-  ],
-});
-```
-
-All requests to `/api/*` will now be logged in your terminal.
 
 ---
 
@@ -175,6 +185,11 @@ viteRequestLogger({
 | `ignorePaths`         | `(string \| RegExp)[]`                    | `undefined`                                                                                   | Paths or patterns to exclude from logging (e.g. `['/health', /^\/assets\//]`).          |
 | `skipAssets`          | `boolean`                                 | `false`                                                                                       | Skip logging of static asset requests (`.js`, `.css`, images, fonts, etc.).             |
 | `disableClientLogs`   | `boolean`                                 | `false`                                                                                       | Suppress browser DevTools console output while keeping server-side telemetry.           |
+| `apiUrls`             | `string \| string[]`                      | `undefined`                                                                                   | Client-side URL filter for `fetch`, `XHR`, and `WebSocket` (`/api/v1`, `https://...`, `wss://...`). |
+| `endpoints`           | `string \| string[]`                      | `undefined`                                                                                   | Alias for `apiUrls` (also available as `include` / `apiPaths`).                        |
+| `logWebSocket`        | `boolean`                                 | `true`                                                                                        | Intercept `window.WebSocket` connections, sends, and messages in the browser.          |
+| `consoleOnly`         | `boolean`                                 | `false`                                                                                       | Log client `fetch`/`XHR`/`WS` calls only to browser DevTools console (no `/__vprl_log` POST). |
+| `ignorePatterns`      | `(string \| RegExp)[]`                    | `[/\/@vite\//, /\/node_modules\//, /\.hot-update\./, /\/__vprl_log/]`                         | Client-side patterns to skip before reading request bodies.                             |
 | `silentOnError`       | `boolean`                                 | `true`                                                                                        | Catch internal plugin errors to prevent dev server crashes.                             |
 
 ---
@@ -495,6 +510,20 @@ viteRequestLogger({
 });
 ```
 
+### Zero-proxy / external APIs & WebSockets (`consoleOnly` + `apiUrls`)
+
+When calling external APIs or WebSockets directly from the browser without a Vite proxy, use `apiUrls` (supporting relative paths and full `https://` / `wss://` URLs) and `consoleOnly: true`:
+
+```ts
+viteRequestLogger({
+  apiUrls: ['/api/v1', 'https://api.external.com/v1', 'wss://ws.example.com'],
+  consoleOnly: true,
+  logWebSocket: true,
+  logBody: true,
+  maxBodyLength: 1000,
+});
+```
+
 ### Standalone middleware (Express / Fastify / pure Node.js)
 
 Use `createRequestLoggerMiddleware` directly in production servers or any Connect-compatible framework:
@@ -633,18 +662,18 @@ File logging: Logs are written to disk asynchronously using `fs/promises`. ANSI 
 
 Standalone examples are bundled under [`example/`](./example/):
 
-| Example                                               | Port | Description                                                             |
-| :---------------------------------------------------- | :--- | :---------------------------------------------------------------------- |
-| [`react-query-axios`](./example/react-query-axios/)   | 5180 | React 19 + `@tanstack/react-query` + Axios Instance                     |
-| [`solid-ts`](./example/solid-ts/)                     | 5181 | SolidJS + TypeScript (`solid-ts`) signal logging                        |
-| [`client-interceptor`](./example/client-interceptor/) | 5173 | Dedicated browser fetch & XHR interceptor demo                          |
-| [`advanced`](./example/advanced/)                     | 3001 | All plugin options, Vite 5, mock API, file logging                      |
-| [`custom-features`](./example/custom-features/)       | 3002 | Custom filter, Vite logger bridge, client telemetry & PII redaction demo |
-| [`vite-node-server`](./example/vite-node-server/)     | 3003 | Pure Node.js API embedded in Vite (no Express)                          |
-| [`react-example`](./example/react-example/)           | 3000 | React + Vite + axios                                                    |
-| [`express-standalone`](./example/express-standalone/) | 4000 | Standalone Express server (no Vite)                                     |
-| [`nextjs-ssr`](./example/nextjs-ssr/)                 | 3005 | Next.js 14 App Router: SSR custom server + Edge middleware              |
-| [`nginx-proxy`](./example/nginx-proxy/)               | 8080 | Nginx Reverse Proxy: `$request_id` distributed tracing with Docker      |
+| Example                                               | Port | StackBlitz | Description                                                             |
+| :---------------------------------------------------- | :--- | :--------- | :---------------------------------------------------------------------- |
+| [`react-query-axios`](./example/react-query-axios/)   | 5180 | [Open](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/react-query-axios) | React 19 + `@tanstack/react-query` + Axios Instance                     |
+| [`solid-ts`](./example/solid-ts/)                     | 5181 | [Open](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/solid-ts) | SolidJS + TypeScript (`solid-ts`) signal logging                        |
+| [`client-interceptor`](./example/client-interceptor/) | 5173 | [Open](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/client-interceptor) | Dedicated browser fetch & XHR interceptor demo                          |
+| [`advanced`](./example/advanced/)                     | 3001 | [Open](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/advanced) | All plugin options, Vite 5, mock API, file logging                      |
+| [`custom-features`](./example/custom-features/)       | 3002 | [Open](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/custom-features) | Custom filter, Vite logger bridge, client telemetry & PII redaction demo |
+| [`vite-node-server`](./example/vite-node-server/)     | 3003 | [Open](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/vite-node-server) | Pure Node.js API embedded in Vite (no Express)                          |
+| [`react-example`](./example/react-example/)           | 3000 | [Open](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/react-example) | React + Vite + axios                                                    |
+| [`express-standalone`](./example/express-standalone/) | 4000 | [Open](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/express-standalone) | Standalone Express server (no Vite)                                     |
+| [`nextjs-ssr`](./example/nextjs-ssr/)                 | 3005 | [Open](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/nextjs-ssr) | Next.js 14 App Router: SSR custom server + Edge middleware              |
+| [`nginx-proxy`](./example/nginx-proxy/)               | 8080 | [Open](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/nginx-proxy) | Nginx Reverse Proxy: `$request_id` distributed tracing with Docker      |
 
 ### [`example/react-query-axios`](https://github.com/EyalShapiro/vite-plugin-request-logger/tree/main/example/react-query-axios) (React Query + Axios Instance)
 

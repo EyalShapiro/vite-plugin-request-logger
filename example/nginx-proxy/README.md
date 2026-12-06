@@ -1,5 +1,7 @@
 # Nginx Reverse Proxy with Distributed Tracing
 
+[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/nginx-proxy)
+
 This example demonstrates how Nginx generates a unique `$request_id` for incoming traffic, injects it into `X-Request-ID` / `X-Trace-ID` headers, and how `vite-plugin-request-logger/trace` captures it using Node's `AsyncLocalStorage`.
 
 ---

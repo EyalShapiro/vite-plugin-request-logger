@@ -1,3 +1,5 @@
+[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/vite-node-server)
+
 A runnable example showing how to embed a Node.js HTTP API server inside the Vite dev server with zero extra runtime dependencies (no Express, Fastify, or Koa).
 
 Everything runs in a single process via Vite's `configureServer` plugin hook and Node.js `IncomingMessage` / `ServerResponse` objects.

@@ -1,5 +1,7 @@
 # Next.js SSR Example (vite-plugin-request-logger)
 
+[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/EyalShapiro/vite-plugin-request-logger/tree/main/example/nextjs-ssr)
+
 Demonstrates two integration patterns for using `vite-plugin-request-logger` in a Next.js 14 App Router project.
 
 ---

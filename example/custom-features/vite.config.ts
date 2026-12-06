@@ -23,6 +23,8 @@ export default defineConfig({
       format: 'dev',
       colors: true,
       logBody: true,
+      apiUrls: ['/api', '/trpc'],
+      logWebSocket: true,
     }),
 
     // This plugin captures Vite's native Logger and shares it with the request logger

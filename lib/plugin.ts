@@ -83,13 +83,7 @@ export function viteRequestLogger(userOptions: LoggerOptions = {}): VitePluginOb
   if (!isEnabled) {
     return {
       name: PLUGIN_NAME,
-      apply: () => false,
-      enforce: 'pre',
-      configureServer() {},
-      configurePreviewServer() {},
-      transformIndexHtml(html: string) {
-        return { html, tags: [] };
-      },
+      apply: 'serve',
     };
   }
 
@@ -117,8 +111,19 @@ export function viteRequestLogger(userOptions: LoggerOptions = {}): VitePluginOb
         return { html, tags: [] };
       }
 
+      const rawEndpoints =
+        userOptions.apiUrls ??
+        userOptions.endpoints ??
+        userOptions.include ??
+        userOptions.apiPaths;
       const scriptCode = getClientInterceptorScript({
         disableDevToolsConsole: Boolean(userOptions.disableClientLogs),
+        endpoints: rawEndpoints,
+        consoleOnly: Boolean(userOptions.consoleOnly),
+        ignorePatterns: userOptions.ignorePatterns,
+        logBody: userOptions.logBody !== false,
+        maxBodyLength: userOptions.maxBodyLength ?? 1000,
+        logWebSocket: userOptions.logWebSocket !== false,
       });
 
       return {
