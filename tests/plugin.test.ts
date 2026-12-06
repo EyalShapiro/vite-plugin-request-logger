@@ -50,10 +50,10 @@ describe('Vite Plugin Lifecycle & Setup', () => {
 
   it('should inject client interception script via transformIndexHtml', () => {
     const plugin = viteRequestLogger();
-    const transformHtml = plugin.transformIndexHtml as (html: string) => any;
+    const transformHtml = plugin.transformIndexHtml as (html: string, ctx?: unknown) => any;
     expect(transformHtml).toBeDefined();
 
-    const result = transformHtml('<html><head></head><body></body></html>');
+    const result = transformHtml('<html><head></head><body></body></html>', { server: {} });
     expect(result.tags).toBeDefined();
     expect(result.tags.length).toBeGreaterThan(0);
     expect(result.tags[0].tag).toBe('script');
@@ -64,8 +64,8 @@ describe('Vite Plugin Lifecycle & Setup', () => {
 
   it('should inject client interception script with disableConsole set to true when disableClientLogs is enabled', () => {
     const plugin = viteRequestLogger({ disableClientLogs: true });
-    const transformHtml = plugin.transformIndexHtml as (html: string) => any;
-    const result = transformHtml('<html><head></head><body></body></html>');
+    const transformHtml = plugin.transformIndexHtml as (html: string, ctx?: unknown) => any;
+    const result = transformHtml('<html><head></head><body></body></html>', { server: {} });
 
     expect(result.tags).toBeDefined();
     expect(result.tags.length).toBe(1);

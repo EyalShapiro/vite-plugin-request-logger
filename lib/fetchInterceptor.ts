@@ -46,7 +46,7 @@ async function executeFetchWithNetworkTracking(
  * 3. **Track network errors** as `error` events when `fetch` rejects
  *    (e.g. DNS failure, offline, CORS block).
  *
- * The interceptor is non-destructive — it preserves the original `fetch`
+ * The interceptor is non-destructive and preserves the original `fetch`
  * behavior and return values. It can be torn down at any time by calling
  * the returned cleanup function.
  *

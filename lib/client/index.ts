@@ -1,5 +1,5 @@
 /**
- * `@vprl/client` — Browser telemetry agent with privacy, batching & resilience.
+ * `@vprl/client`: Browser telemetry agent with privacy, batching & resilience.
  */
 
 export * from './types';

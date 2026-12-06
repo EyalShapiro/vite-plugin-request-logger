@@ -41,7 +41,7 @@ export function getMethodColor(httpMethod: string): AnsiColor {
 
 /**
  * Returns the color for an HTTP status code.
- * @param {StatusType} statusCode  - HTTP response status code.
+ * @param {StatusType} statusCode - HTTP response status code.
  * @returns {AnsiColor} ANSI color escape sequence.
  */
 export function getStatusColor(statusCode: StatusType): AnsiColor {

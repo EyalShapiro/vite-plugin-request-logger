@@ -53,8 +53,8 @@ export interface VitePluginObject {
  * - Intercepts requests in Vite dev and preview servers.
  * - Logs each request with HTTP method, URL, status code, response time, and optional body/headers.
  * - Injects client-side fetch & XHR interceptors into HTML for dev console visibility.
- * - Defaults to `apply: 'serve'` to completely prevent script injection in production builds.
- * - Supports `enabled` and `disabled` flags for instant environment-based toggling.
+ * - Defaults to `apply: 'serve'` to prevent script injection in production builds.
+ * - Supports `enabled` and `disabled` flags for environment-based toggling.
  *
  * @param {LoggerOptions} [userOptions={}] - Configuration options for the logger.
  * @returns {VitePluginObject} A Vite plugin object to include in `vite.config.ts` `plugins: []`.
@@ -112,8 +112,8 @@ export function viteRequestLogger(userOptions: LoggerOptions = {}): VitePluginOb
     },
 
     transformIndexHtml(html: string, ctx?: IndexHtmlTransformContext) {
-      // Guard: do not inject if script is disabled or if invoked during production build
-      if (!shouldInjectClientScript || (ctx && !ctx.server && ctx.bundle)) {
+      // Guard: do not inject if script is disabled or if no dev server is present
+      if (!shouldInjectClientScript || !ctx?.server) {
         return { html, tags: [] };
       }
 

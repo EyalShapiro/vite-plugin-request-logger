@@ -19,6 +19,8 @@ export interface InterceptResponseOptions {
   getRawBody: () => string;
 }
 
+const PATCHED_END = Symbol('vprlPatchedEnd');
+
 /**
  * Monkey-patches `res.end` to capture response status, calculate duration,
  * assemble formatted log message (with headers and body), and dispatch to logger/transports.
@@ -33,7 +35,13 @@ export function interceptResponseEnd({
   startTime,
   getRawBody,
 }: InterceptResponseOptions) {
+  if ((res.end as unknown as Record<symbol, boolean>)[PATCHED_END]) {
+    return;
+  }
+
   const originalEnd = res.end;
+  let completed = false;
+
   function handlerError(contextMessage: string) {
     return (error: unknown) => {
       if (!options?.silentOnError) {
@@ -41,7 +49,25 @@ export function interceptResponseEnd({
       }
     };
   }
-  res.end = function interceptedEnd(...args: unknown[]) {
+
+  const onClose = () => {
+    if (!completed) {
+      completed = true;
+      res.end = originalEnd;
+    }
+  };
+  if (typeof res.once === 'function') {
+    res.once('close', onClose);
+  }
+
+  const interceptedEnd = function interceptedEnd(this: ServerResponse, ...args: unknown[]) {
+    if (!completed) {
+      completed = true;
+      if (typeof res.off === 'function') {
+        res.off('close', onClose);
+      }
+    }
+
     const logTask = () => {
       const duration = (performance.now() - startTime).toFixed(2);
       const status = res.statusCode;
@@ -101,4 +127,6 @@ export function interceptResponseEnd({
     // Invoke the original res.end to complete the HTTP response
     return originalEnd.apply(this, args as never);
   };
+  (interceptedEnd as unknown as Record<symbol, boolean>)[PATCHED_END] = true;
+  res.end = interceptedEnd as typeof res.end;
 }

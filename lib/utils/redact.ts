@@ -9,9 +9,9 @@ export const DEFAULT_REDACTED_VAL = '[REDACTED]';
  * Custom redaction option or replacement strategy.
  *
  * - `string`: custom replacement string (e.g. `'***'`).
- * - `boolean`: `false` completely removes the key; `true` uses default placeholder.
+ * - `boolean`: `false` omits the key; `true` uses default placeholder.
  * - `{ value?: string; hidden?: never }`: explicit mask replacement value.
- * - `{ hidden?: boolean; value?: never }`: when `hidden: true`, completely omits the key.
+ * - `{ hidden?: boolean; value?: never }`: when `hidden: true`, omits the key.
  */
 export type RedactOption =
   string | boolean | { value?: string; hidden?: never } | { hidden?: boolean; value?: never };
@@ -20,7 +20,7 @@ export type RedactOption =
  * Normalized redaction instructions.
  */
 export interface ResolvedRedactConfig {
-  /** Whether the sensitive property should be completely omitted from the output. */
+  /** Whether the sensitive property should be omitted from the output. */
   hidden: boolean;
   /** Replacement text used when `hidden` is `false`. */
   value: string;
@@ -64,7 +64,7 @@ export function resolveRedactConfig(option?: RedactOption): ResolvedRedactConfig
  * - Arrays are traversed element-by-element.
  * - Nested objects are redacted recursively.
  * - Circular references are replaced with `'[Circular]'`.
- * - Sensitive keys are replaced with custom string or completely omitted when `hidden: true`.
+ * - Sensitive keys are replaced with custom string or omitted when `hidden: true`.
  *
  * @template T - The input object, array, or primitive type.
  * @template R - The expected return type (defaults to `T`).

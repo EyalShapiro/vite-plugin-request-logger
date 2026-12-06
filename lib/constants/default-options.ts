@@ -69,7 +69,7 @@ export const DEFAULT_OPTIONS = {
   injectClientScript: true,
   /** Whether to disable injecting the client interceptor script into index.html. */
   disableClientScript: false,
-  /** URL prefix — only requests starting with this path will be logged (when filter is not provided). */
+  /** URL prefix: only requests starting with this path will be logged (when filter is not provided). */
   prefix: '/api',
   /** Custom filter function. If provided, overrides prefix filtering. */
   filter: undefined,
@@ -99,7 +99,7 @@ export const DEFAULT_OPTIONS = {
   ignorePaths: undefined,
   /** Skip asset requests. */
   skipAssets: false,
-  /** Catch internal errors silently — never crash the dev server. */
+  /** Catch internal errors silently so they do not crash the dev server. */
   silentOnError: true,
   /** Disable client-side DevTools logging */
   disableClientLogs: false,

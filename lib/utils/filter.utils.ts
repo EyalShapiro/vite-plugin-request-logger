@@ -51,6 +51,7 @@ export function getShouldLog(
   logger: CustomLogger | ReturnLogger,
 ): boolean {
   const evaluateFilter = (): boolean => {
+    if (options.enabled === false || options.disabled === true) return false;
     if (shouldSkip(url, options)) return false;
     if (options.filter) {
       return Boolean(options.filter(req));

@@ -1,18 +1,18 @@
-A runnable example showing how to embed a **pure Node.js HTTP API server** inside the Vite dev server — with **zero extra runtime dependencies** (no Express, Fastify, or Koa).
+A runnable example showing how to embed a Node.js HTTP API server inside the Vite dev server with zero extra runtime dependencies (no Express, Fastify, or Koa).
 
-Everything runs in a **single process** via Vite's `configureServer` plugin hook and Node.js `IncomingMessage` / `ServerResponse` objects.
+Everything runs in a single process via Vite's `configureServer` plugin hook and Node.js `IncomingMessage` / `ServerResponse` objects.
 
 ## What's demonstrated
 
 | Feature            | Detail                                                     |
 | ------------------ | ---------------------------------------------------------- |
-| `format: 'dev'`    | Coloured timestamp · method · URL · status · response time |
+| `format: 'dev'`    | Colored timestamp, method, URL, status, response time      |
 | `logBody: true`    | Pretty-prints JSON bodies for POST / PUT / PATCH / DELETE  |
 | `redactKeys`       | Hides `password`, `token`, `secret`, `authorization`       |
 | `skipAssets: true` | Silences Vite's own JS / CSS / source-map requests         |
 | `ignorePaths`      | Skips `/health` from logging                               |
-| In-process API     | CRUD `/api/users` + `/api/products` with no Express        |
-| Error routes       | 403, 404, 500 responses for colour-coded terminal output   |
+| In-process API     | CRUD `/api/users` + `/api/products` with `node:http`       |
+| Error routes       | 403, 404, 500 responses for color-coded terminal output    |
 
 ## Running
 

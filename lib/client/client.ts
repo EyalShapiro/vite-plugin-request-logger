@@ -15,6 +15,9 @@ export class VPRLClient {
   private timer: ReturnType<typeof setInterval> | null = null;
   private _currentInteractionId: string | undefined;
   private _paused = false;
+  private cleanupListeners: (() => void) | null = null;
+  private onVisibilityChange: (() => void) | null = null;
+  private onPageHide: (() => void) | null = null;
 
   private _totalTracked = 0;
   private _totalSent = 0;
@@ -43,7 +46,7 @@ export class VPRLClient {
 
     this.breaker = new CircuitBreaker(this.config.maxFailures, this.config.cooldownPeriod);
 
-    setupClientListeners(this.config, {
+    this.cleanupListeners = setupClientListeners(this.config, {
       trackEvent: (event) => this.trackEvent(event),
       isPaused: () => this._paused,
     });
@@ -173,6 +176,18 @@ export class VPRLClient {
       clearInterval(this.timer);
       this.timer = null;
     }
+    this.cleanupListeners?.();
+    this.cleanupListeners = null;
+    if (typeof window !== 'undefined') {
+      if (this.onVisibilityChange) {
+        window.removeEventListener('visibilitychange', this.onVisibilityChange);
+        this.onVisibilityChange = null;
+      }
+      if (this.onPageHide) {
+        window.removeEventListener('pagehide', this.onPageHide);
+        this.onPageHide = null;
+      }
+    }
     if (this.queue.length > 0 && typeof navigator !== 'undefined') {
       safeSendBeacon(this.config.endpoint, JSON.stringify(this.queue));
       this.queue = [];
@@ -186,14 +201,16 @@ export class VPRLClient {
       void this.flush();
     }, this.config.flushInterval);
 
-    window.addEventListener('visibilitychange', () => {
+    this.onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         void this.flush();
       }
-    });
+    };
+    window.addEventListener('visibilitychange', this.onVisibilityChange);
 
-    window.addEventListener('beforeunload', () => {
+    this.onPageHide = () => {
       this.destroy();
-    });
+    };
+    window.addEventListener('pagehide', this.onPageHide);
   }
 }

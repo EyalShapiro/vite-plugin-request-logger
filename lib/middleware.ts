@@ -5,7 +5,7 @@ import { normalizePrefix } from './utils/helpers';
 import { safeExec } from './utils/safe-exec';
 import { safeJsonStringify } from './utils/json.utils';
 import { resolveLogger } from './utils/resolveLogger';
-import { type RequestWithBody, parseStreamChunk } from './utils/body.utils';
+import { type RequestWithBody } from './utils/body.utils';
 import { shouldSkip, getShouldLog } from './utils/filter.utils';
 import { interceptResponseEnd } from './utils/responseLogger';
 
@@ -43,7 +43,17 @@ export function createRequestLoggerMiddleware(userOptions: LoggerOptions = {}): 
       const url = req.url || '/';
 
       if (url === CLIENT_LOG_ENDPOINT || url.startsWith(`${CLIENT_LOG_ENDPOINT}?`)) {
-        handleClientLogEndpoint(req, res, options, logger);
+        try {
+          handleClientLogEndpoint(req, res, options, logger);
+        } catch (err) {
+          if (!options.silentOnError) {
+            logger.error('[vite-plugin-request-logger] Client log endpoint error:', err);
+          }
+          if (!res.writableEnded) {
+            res.statusCode = 500;
+            res.end();
+          }
+        }
         return;
       }
 
@@ -56,6 +66,7 @@ export function createRequestLoggerMiddleware(userOptions: LoggerOptions = {}): 
       const startTime = performance.now();
       const method = req?.method || 'GET';
       let rawStreamBody = '';
+      const chunks: Buffer[] = [];
 
       if (options?.logBody) {
         const initialBody = (req as RequestWithBody)?.body;
@@ -65,30 +76,42 @@ export function createRequestLoggerMiddleware(userOptions: LoggerOptions = {}): 
           } else {
             rawStreamBody = safeJsonStringify(initialBody, '{}') || '';
           }
-        }
+        } else {
+          const maxBytes = (options.maxBodyLength ?? DEFAULT_OPTIONS.maxBodyLength) * 4;
+          let bufferedBytes = 0;
 
-        // Tap the stream without adding a 'data' listener, which would switch it
-        // into flowing mode and drop chunks before the application reads them.
-        if (typeof req.push === 'function') {
-          const originalPush = req.push.bind(req) as (
-            chunk: unknown,
-            encoding?: BufferEncoding,
-          ) => boolean;
-          req.push = function interceptedPush(chunk: unknown, encoding?: BufferEncoding): boolean {
-            if (chunk) {
-              safeExec(() => {
-                rawStreamBody += parseStreamChunk(chunk);
-              });
-            }
-            return originalPush(chunk, encoding);
+          const appendChunk = (chunk: unknown, encoding?: BufferEncoding): void => {
+            if (!chunk || bufferedBytes >= maxBytes) return;
+            const buf = Buffer.isBuffer(chunk)
+              ? chunk
+              : chunk instanceof Uint8Array
+                ? Buffer.from(chunk)
+                : Buffer.from(typeof chunk === 'string' ? chunk : String(chunk), encoding);
+            const remaining = maxBytes - bufferedBytes;
+            const slice = buf.length > remaining ? buf.subarray(0, remaining) : buf;
+            chunks.push(slice);
+            bufferedBytes += slice.length;
           };
-        } else if (typeof req.on === 'function') {
-          // Non-Readable emitters (e.g. test doubles): fall back to a data listener.
-          req.on('data', (chunk) => {
-            safeExec(() => {
-              rawStreamBody += parseStreamChunk(chunk);
+
+          // Tap the stream without adding a 'data' listener, which would switch it
+          // into flowing mode and drop chunks before the application reads them.
+          if (typeof req.push === 'function') {
+            const originalPush = req.push.bind(req) as (
+              chunk: unknown,
+              encoding?: BufferEncoding,
+            ) => boolean;
+            req.push = function interceptedPush(chunk: unknown, encoding?: BufferEncoding): boolean {
+              if (chunk) {
+                safeExec(() => appendChunk(chunk, encoding));
+              }
+              return originalPush(chunk, encoding);
+            };
+          } else if (typeof req.on === 'function') {
+            // Non-Readable emitters (e.g. test doubles): fall back to a data listener.
+            req.on('data', (chunk) => {
+              safeExec(() => appendChunk(chunk));
             });
-          });
+          }
         }
       }
 
@@ -100,7 +123,7 @@ export function createRequestLoggerMiddleware(userOptions: LoggerOptions = {}): 
         url,
         method,
         startTime,
-        getRawBody: () => rawStreamBody,
+        getRawBody: () => rawStreamBody || (chunks.length > 0 ? Buffer.concat(chunks).toString('utf8') : ''),
       });
     } catch (middlewareErr) {
       if (!options.silentOnError) {

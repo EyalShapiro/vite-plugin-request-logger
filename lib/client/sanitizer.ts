@@ -50,7 +50,13 @@ export function sanitizeValue(
     }
   }
 
-  const isSelected = maskSelectors.some((selector) => element?.matches?.(selector));
+  const isSelected = maskSelectors.some((selector) => {
+    try {
+      return Boolean(element?.matches?.(selector));
+    } catch {
+      return false;
+    }
+  });
   // Redact content matching any configured CSS selector
   if (isSelected) {
     return DEFAULT_REDACTED_VAL;

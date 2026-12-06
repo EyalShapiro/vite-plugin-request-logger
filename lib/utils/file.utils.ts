@@ -1,5 +1,8 @@
-import { appendFile } from 'node:fs/promises';
+import { appendFile, mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import type { LogFunction } from '../types';
+
+const writeQueues = new Map<string, Promise<void>>();
 
 /**
  * Regular expression matching ANSI escape codes (colors, formatting, cursor movements, etc.).
@@ -44,9 +47,21 @@ export async function writeLogToFile(
 ): Promise<void> {
   if (!message) return;
   const cleanLine = stripAnsi(message) + '\n';
-  try {
-    await appendFile(filePath, cleanLine, 'utf-8');
-  } catch (error) {
-    logError(`[vite-plugin-request-logger] Failed to write log file "${filePath}":`, error);
+
+  const prev = writeQueues.get(filePath) ?? Promise.resolve();
+  const next = prev
+    .catch(() => {})
+    .then(async () => {
+      await mkdir(dirname(filePath), { recursive: true });
+      await appendFile(filePath, cleanLine, 'utf-8');
+    })
+    .catch((error: unknown) => {
+      logError(`[vite-plugin-request-logger] Failed to write log file "${filePath}":`, error);
+    });
+
+  writeQueues.set(filePath, next);
+  await next;
+  if (writeQueues.get(filePath) === next) {
+    writeQueues.delete(filePath);
   }
 }

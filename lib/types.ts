@@ -34,9 +34,9 @@ export type LoggerOption = CustomLogger | 'console' | 'silent';
 /**
  * Vite command scope or predicate function for plugin execution.
  *
- * - `'serve'`  — Active during development and preview server (`vite`, `vite preview`).
- * - `'build'`  — Active during production build (`vite build`).
- * - function   — Custom predicate receiving Vite config & env returning boolean.
+ * - `'serve'`: Active during development and preview server (`vite`, `vite preview`).
+ * - `'build'`: Active during production build (`vite build`).
+ * - function: Custom predicate receiving Vite config & env returning boolean.
  *
  * @default 'serve'
  */
@@ -46,9 +46,9 @@ export type PluginApply = 'serve' | 'build' | ((config: unknown, env: unknown) =
  * Custom redaction option or replacement strategy.
  *
  * - `string`: custom replacement text (e.g. `'***'`).
- * - `boolean`: `false` completely removes the key; `true` uses default placeholder.
+ * - `boolean`: `false` omits the key; `true` uses default placeholder.
  * - `{ value?: string; hidden?: never }`: explicit mask replacement value.
- * - `{ hidden?: boolean; value?: never }`: when `hidden: true`, completely omits the key.
+ * - `{ hidden?: boolean; value?: never }`: when `hidden: true`, omits the key.
  */
 export type RedactOption =
   | string
@@ -59,7 +59,7 @@ export type RedactOption =
 /**
  * Configuration options for `vite-plugin-request-logger`.
  *
- * All fields are optional — the plugin works out of the box with zero config.
+ * All fields are optional; the plugin works out of the box with zero config.
  *
  * @example
  * ```ts
@@ -77,7 +77,7 @@ export type RedactOption =
 export interface LoggerOptions {
   /**
    * Whether the request logger plugin is enabled.
-   * When `false`, the plugin is completely inactive (zero hooks, zero middleware, zero HTML injection).
+   * When `false`, the plugin is inactive (no hooks, no middleware, no HTML injection).
    *
    * @default true
    * @example enabled: process.env.NODE_ENV !== 'production'
@@ -86,8 +86,8 @@ export interface LoggerOptions {
   enabled?: boolean;
 
   /**
-   * Whether to disable the logger plugin entirely.
-   * Convenient inverse flag of `enabled`.
+   * Whether to disable the logger plugin.
+   * Inverse toggle for `enabled`.
    *
    * @default false
    * @example disabled: process.env.NODE_ENV === 'production'
@@ -97,15 +97,15 @@ export interface LoggerOptions {
   /**
    * Vite command scope for plugin execution.
    *
-   * Defaults to `'serve'`, ensuring the plugin is scoped exclusively to dev and preview servers
-   * and completely excluded from production builds (`vite build`).
+   * Defaults to `'serve'`, scoping the plugin to dev and preview servers
+   * and excluding it from production builds (`vite build`).
    *
    * @default 'serve'
    */
   apply?: PluginApply;
 
   /**
-   * URL prefix filter — **only requests whose URL starts with this string will be logged.**
+   * URL prefix filter: only requests whose URL starts with this string are logged.
    * Set to `'/'` to log all requests.
    *
    * When `filter` is provided, `filter` takes precedence over `prefix`.
@@ -116,7 +116,7 @@ export interface LoggerOptions {
   prefix?: string;
 
   /**
-   * Custom filter function — returns `true` to log the request, or `false` to ignore it.
+   * Custom filter function: returns `true` to log the request, or `false` to ignore it.
    *
    * When provided, this option takes precedence over `prefix`.
    *
@@ -182,9 +182,9 @@ export interface LoggerOptions {
    * Custom replacement value or strategy for sensitive keys.
    *
    * - String: custom replacement text (e.g. `'***'`).
-   * - Boolean `false`: completely omits sensitive keys from the output.
+   * - Boolean `false`: omits sensitive keys from the output.
    * - `{ value: string }`: custom replacement string.
-   * - `{ hidden: true }`: completely removes/omits the property from output.
+   * - `{ hidden: true }`: omits the property from output.
    *
    * @default '[REDACTED]'
    * @example '***'
@@ -209,7 +209,7 @@ export interface LoggerOptions {
   colors?: boolean;
 
   /**
-   * BCP 47 locale tag used to format log timestamps.
+   * BCP 47 locale tag or custom `(d: Date) => string` formatter function used to format log timestamps.
    *
    * @default 'he-IL'
    */
@@ -238,15 +238,15 @@ export interface LoggerOptions {
 
   /**
    * Whether to inject the client-side fetch & XHR network interceptor script into `index.html`.
-   * Set to `false` to completely disable HTML script tag injection.
+   * Set to `false` to disable HTML script tag injection.
    *
    * @default true
    */
   injectClientScript?: boolean;
 
   /**
-   * Whether to disable client-side script injection entirely.
-   * Convenient inverse flag of `injectClientScript`.
+   * Whether to disable client-side script injection.
+   * Inverse toggle for `injectClientScript`.
    *
    * @default false
    */

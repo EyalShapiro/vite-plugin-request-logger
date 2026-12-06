@@ -1,27 +1,27 @@
-# ⚛️ React Query + Axios Example
+# React Query + Axios Example
 
-> **vite-plugin-request-logger** integration with React 19, `@tanstack/react-query`, Axios, React Router, and Tailwind CSS v4.
+`vite-plugin-request-logger` integration with React 19, `@tanstack/react-query`, Axios, React Router, and Tailwind CSS v4.
 
-## 🚀 Overview
+## Overview
 
-This example demonstrates how `vite-plugin-request-logger` captures, intercepts, and formats HTTP requests sent using:
+This example demonstrates how `vite-plugin-request-logger` captures and formats HTTP requests sent using:
 
-- **Axios Custom Instance** (`axiosInstance = axios.create(...)`)
-- **TanStack React Query v5** (`useQuery`, `useMutation`, `QueryClient`)
-- **React Router** (`createBrowserRouter` with data routers, split pages, and unified error boundary)
-- **Tailwind CSS v4** with dark mode support
-- **Map In-Memory Backend** (`server/mock-server.ts`) using high-performance `Map` data structures for server storage
-- **Vite Dev Server Middleware** (logs in terminal with colorized status, duration, and body payload)
+- Axios custom instance (`axiosInstance = axios.create(...)`)
+- TanStack React Query v5 (`useQuery`, `useMutation`, `QueryClient`)
+- React Router (`createBrowserRouter` with data routers, split pages, and an error boundary)
+- Tailwind CSS v4 with dark mode support
+- In-memory `Map` backend (`server/mock-server.ts`)
+- Vite dev server middleware (logs status, duration, and body payload in the terminal)
 
-## ✨ Features Showcased
+## Features Showcased
 
-- 📝 **Todos Page**: Demonstrates `useQuery`, `useMutation`, and **Optimistic Updates** (toggle completion, add todo, clear completed).
-- 🐶 **Dogs Page & Breed Details**: Clean, split routing (`/dogs` and `/dogs/:breed`) showcasing `useGetDocs` and `useGetDogImage` via Axios.
-- 💬 **Cute Chat Page**: Simulated dog bot chat application with real-time optimistic updates and simulated latency.
-- ⚠️ **Unified Error Handling**: Robust `ErrorPage` utilizing `isRouteErrorResponse` and `axios.isAxiosError` for clean 404 and runtime error states.
-- 🌙 **Tailwind Dark Mode**: Seamless theme switching without extra Context providers.
+- Todos Page: Demonstrates `useQuery`, `useMutation`, and optimistic updates (toggle completion, add todo, clear completed).
+- Dogs Page & Breed Details: Split routing (`/dogs` and `/dogs/:breed`) using `useGetDocs` and `useGetDogImage` via Axios.
+- Cute Chat Page: Simulated dog bot chat application with optimistic updates and simulated latency.
+- Unified Error Handling: `ErrorPage` using `isRouteErrorResponse` and `axios.isAxiosError` for 404 and runtime error states.
+- Tailwind Dark Mode: Theme switching via Tailwind CSS.
 
-## 🛠️ Getting Started
+## Getting Started
 
 Run from root directory:
 
@@ -38,7 +38,7 @@ npm run dev
 
 Open [http://localhost:5180](http://localhost:5180) in your browser.
 
-## ⚙️ Vite Configuration (`vite.config.ts`)
+## Vite Configuration (`vite.config.ts`)
 
 ```ts
 import { defineConfig } from 'vite';

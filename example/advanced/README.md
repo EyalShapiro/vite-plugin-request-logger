@@ -1,6 +1,6 @@
-# Advanced Example — vite-plugin-request-logger
+# Advanced Example (vite-plugin-request-logger)
 
-Demonstrates **all plugin options** using **Vite 5** (broadly compatible with older projects).
+Demonstrates all plugin options using Vite 5.
 
 ## Features shown
 
@@ -21,5 +21,5 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:3001> and click the buttons.  
-Check your **terminal** for colored log output and `logs/requests.log` for the file log.
+Open <http://localhost:3001> and click the buttons.
+Check your terminal for colored log output and `logs/requests.log` for the file log.
